@@ -1084,12 +1084,87 @@ main {
   flex: 1 1 auto;
   min-height: 0;
   overflow: auto;
-  padding-right: 12px;
+  padding-right: 20px;
 }
 
 .import-lichess-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.import-lichess-section-title {
+  margin: 8px 0 4px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.import-lichess-section-games {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.import-lichess-game {
+  display: flex;
+  gap: 10px;
+  align-items: stretch;
+}
+
+.import-lichess-miniboard {
+  width: 160px;
+  height: 160px;
+  flex: 0 0 160px;
+  border-radius: 6px;
+  overflow: hidden;
+  border: 1px solid var(--glass-border);
+}
+
+.import-lichess-miniboard cg-board {
+  box-shadow: none !important;
+}
+
+.import-lichess-game-info {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-family: "Geist Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+.import-lichess-game .meta-line-player {
+  font-size: 13px;
+}
+
+.import-lichess-game .meta-players {
+  margin-bottom: 10px;
+}
+
+.import-result--win {
+  color: var(--glyph-tint-1);
+}
+
+.import-result--loss {
+  color: var(--glyph-tint-4);
+}
+
+.import-rating-diff {
+  margin-left: 6px;
+  font-size: 12px;
+}
+
+.import-rating-diff--up {
+  color: var(--glyph-tint-1);
+}
+
+.import-rating-diff--down {
+  color: var(--glyph-tint-4);
+}
+
+.import-lichess-game-info--two-col {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: 1fr 1fr;
   gap: 8px;
 }
 

@@ -60,8 +60,8 @@ const importPanelLichess = document.getElementById('import-panel-lichess');
 const importSourceSeg = segmentedGroup(
   importSourceGroup,
   [
-    { value: 'paste', label: 'Paste' },
     { value: 'lichess', label: 'Lichess' },
+    { value: 'paste', label: 'Paste' },
   ],
   (value) => switchImportTab(value),
 );
@@ -69,7 +69,7 @@ let importShowingLichess = false;
 const importLichessStatus = document.getElementById('import-lichess-status');
 const importLichessMore = document.getElementById('import-lichess-more');
 const importLichessList = document.getElementById('import-lichess-list');
-let lichessGameCount = 3;
+let lichessGameCount = 10;
 const boardEl = document.getElementById('board');
 const moveIndicator = document.getElementById('move-indicator');
 const coordsFilesTop = document.getElementById('coords-files-top');
@@ -1391,7 +1391,7 @@ function openImportDialog() {
   importWarning.hidden = !willOverride;
   importDialog.hidden = false;
   importBtn.setAttribute('aria-expanded', 'true');
-  switchImportTab('paste');
+  switchImportTab('lichess');
 }
 
 function importText() {
@@ -1458,7 +1458,45 @@ function lichessGameToPgn(game) {
   lines.push('');
   lines.push(game.moves || '');
   lines.push(result);
-  return lines.join('\\n');
+  return lines.join('\n');
+}
+
+function lichessGameSectionTitle(game) {
+  const now = new Date();
+  const created = new Date(game.createdAt || Date.now());
+  const sameDay = (a, b) => a.toDateString() === b.toDateString();
+  if (sameDay(created, now)) return 'Today';
+  const yesterday = new Date(now);
+  yesterday.setDate(now.getDate() - 1);
+  if (sameDay(created, yesterday)) return 'Yesterday';
+  const startOfWeek = new Date(now);
+  const day = startOfWeek.getDay();
+  const diff = day === 0 ? 6 : day - 1;
+  startOfWeek.setDate(startOfWeek.getDate() - diff);
+  startOfWeek.setHours(0, 0, 0, 0);
+  if (created >= startOfWeek) return 'This week';
+  if (created.getMonth() === now.getMonth() && created.getFullYear() === now.getFullYear()) return 'This month';
+  return created.toLocaleString('en-US', { month: 'long', year: 'numeric' });
+}
+
+function lichessFinalFen(game) {
+  try {
+    const chess = new Chess();
+    for (const san of String(game.moves || '').split(/\s+/)) {
+      if (san) chess.move(san);
+    }
+    return chess.fen();
+  } catch {
+    return 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
+  }
+}
+
+function lichessOwnerColor(game, username) {
+  const whiteId = game.players?.white?.user?.id || game.players?.white?.user?.name;
+  const blackId = game.players?.black?.user?.id || game.players?.black?.user?.name;
+  if (username && whiteId && String(username).toLowerCase() === String(whiteId).toLowerCase()) return 'white';
+  if (username && blackId && String(username).toLowerCase() === String(blackId).toLowerCase()) return 'black';
+  return 'white';
 }
 
 async function loadLichessGames(count = lichessGameCount, append = false) {
@@ -1495,34 +1533,76 @@ async function loadLichessGames(count = lichessGameCount, append = false) {
     const newGames = games.slice(already);
     if (append) lichessGameCount = games.length;
     for (const game of newGames) {
-      const box = document.createElement('button');
-      box.type = 'button';
+      const sectionTitle = lichessGameSectionTitle(game);
+      let section = [...importLichessList.querySelectorAll('.import-lichess-section')].find((node) => node.dataset.title === sectionTitle);
+      if (!section) {
+        section = document.createElement('div');
+        section.className = 'import-lichess-section';
+        section.dataset.title = sectionTitle;
+        section.innerHTML = `<div class="import-lichess-section-title">${escapeHtml(sectionTitle)}</div><div class="import-lichess-section-games"></div>`;
+        importLichessList.appendChild(section);
+      }
+      const sectionGames = section.querySelector('.import-lichess-section-games');
+
+      const box = document.createElement('div');
+      box.role = 'button';
+      box.tabIndex = 0;
       box.className = 'import-lichess-game';
       const white = game.players?.white?.user?.name || 'White';
       const black = game.players?.black?.user?.name || 'Black';
       const whiteElo = game.players?.white?.rating ? `<span class="meta-elo">${game.players.white.rating}</span>` : '';
       const blackElo = game.players?.black?.rating ? `<span class="meta-elo">${game.players.black.rating}</span>` : '';
+      const whiteDiff = typeof game.players?.white?.ratingDiff === 'number' ? `<span class="import-rating-diff ${game.players.white.ratingDiff >= 0 ? 'import-rating-diff--up' : 'import-rating-diff--down'}">${game.players.white.ratingDiff >= 0 ? '+' : ''}${game.players.white.ratingDiff}</span>` : '';
+      const blackDiff = typeof game.players?.black?.ratingDiff === 'number' ? `<span class="import-rating-diff ${game.players.black.ratingDiff >= 0 ? 'import-rating-diff--up' : 'import-rating-diff--down'}">${game.players.black.ratingDiff >= 0 ? '+' : ''}${game.players.black.ratingDiff}</span>` : '';
       const tc = lichessTimeControl(game);
+      const miniboardId = `lichess-miniboard-${game.id}`;
+      const ownerColor = lichessOwnerColor(game, username);
+      const resultClass = game.winner === ownerColor ? 'import-result--win' : (game.winner && game.winner !== ownerColor ? 'import-result--loss' : 'import-result--draw');
       box.innerHTML = `
-        <div class="meta-players">
-          <div class="meta-line meta-line-player"><span class="meta-side meta-side-white" aria-hidden="true"></span><span>${escapeHtml(white)}</span>${whiteElo}</div>
-          <div class="meta-line meta-line-player"><span class="meta-side meta-side-black" aria-hidden="true"></span><span>${escapeHtml(black)}</span>${blackElo}</div>
+        <div class="import-lichess-miniboard" id="${miniboardId}"></div>
+        <div class="import-lichess-game-info import-lichess-game-info--two-col">
+          <div class="import-lichess-game-col">
+            <div class="meta-players">
+              <div class="meta-line meta-line-player"><span class="meta-side meta-side-white" aria-hidden="true"></span><span>${escapeHtml(white)}</span>${whiteElo}${whiteDiff}</div>
+              <div class="meta-line meta-line-player"><span class="meta-side meta-side-black" aria-hidden="true"></span><span>${escapeHtml(black)}</span>${blackElo}${blackDiff}</div>
+            </div>
+            <div class="meta-line meta-result ${resultClass}">${lichessGameResult(game)}</div>
+          </div>
+          <div class="import-lichess-game-col">
+            ${tc ? `<div class="meta-line meta-time">Time control: ${formatTimeControl(tc) || tc}</div>` : ''}
+            <div class="meta-line meta-date">${lichessGameDate(game)}</div>
+            <div class="meta-line meta-event">${escapeHtml(game.arenaTour?.name || `${game.rated ? 'Rated' : 'Casual'} ${game.speed || ''} game`.trim())}</div>
+          </div>
         </div>
-        <div class="meta-line meta-result">${lichessGameResult(game)}</div>
-        ${tc ? `<div class="meta-line meta-time">Time control: ${formatTimeControl(tc) || tc}</div>` : ''}
-        <div class="meta-line meta-date">${lichessGameDate(game)}</div>
-        <div class="meta-line meta-event">${escapeHtml(game.arenaTour?.name || `${game.rated ? 'Rated' : 'Casual'} ${game.speed || ''} game`.trim())}</div>
       `;
       box.addEventListener('click', () => {
         const pgn = lichessGameToPgn(game);
-        if (importPgn(pgn)) {
+        const ok = importPgn(pgn);
+        if (ok) {
           closeImportDialog();
         } else {
           importLichessStatus.hidden = false;
           importLichessStatus.textContent = 'Could not import this game.';
         }
       });
-      importLichessList.appendChild(box);
+      sectionGames.appendChild(box);
+
+      const boardEl = box.querySelector(`#${miniboardId}`);
+      if (boardEl) {
+        const finalFen = lichessFinalFen(game);
+        try {
+          const cg = Chessground(boardEl, {
+            fen: finalFen,
+            orientation: lichessOwnerColor(game, username),
+            viewOnly: true,
+            coordinates: false,
+            movable: { free: false },
+          });
+          cg.set({ fen: lichessFinalFen(game) });
+        } catch (e) {
+          // ignore board init errors
+        }
+      }
     }
   } catch (error) {
     importLichessStatus.hidden = false;
@@ -1547,7 +1627,7 @@ importLichessMore.addEventListener('click', async () => {
   importLichessMore.textContent = 'Loading...';
   importLichessMore.disabled = true;
   try {
-    await loadLichessGames(lichessGameCount + 9, true);
+    await loadLichessGames(lichessGameCount + 10, true);
   } finally {
     importLichessMore.textContent = originalText || 'Load more';
     importLichessMore.disabled = false;
