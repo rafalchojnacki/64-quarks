@@ -61,7 +61,7 @@ const importSourceSeg = segmentedGroup(
   importSourceGroup,
   [
     { value: 'lichess', label: 'Lichess' },
-    { value: 'paste', label: 'Paste' },
+    { value: 'paste', label: 'Paste PGN/FEN' },
   ],
   (value) => switchImportTab(value),
 );
