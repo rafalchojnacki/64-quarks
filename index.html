@@ -315,22 +315,24 @@
       </div>
     </main>
     <div id="move-context-menu" class="move-context-menu" role="menu" hidden></div>
-    <div id="import-dialog" class="import-dialog" role="region" aria-label="New Analysis" hidden>
+    <div id="import-dialog" class="import-dialog" role="dialog" aria-modal="true" aria-labelledby="import-dialog-title" hidden>
       <div class="import-dialog-panel">
+        <h2 id="import-dialog-title">New Analysis</h2>
         <p id="import-warning" class="import-warning" hidden>⚠ Importing will replace the current game</p>
         <div class="import-tab-panel">
           <h3 class="import-section-title">Custom game or position</h3>
           <textarea id="import-input" rows="7" spellcheck="false" autocomplete="off" placeholder="Paste a custom game PGN or position FEN"></textarea>
           <p id="import-error" class="import-error" hidden>Paste a valid FEN or PGN.</p>
-          <div class="import-dialog-actions">
-            <button id="import-confirm" type="button">Import</button>
-          </div>
           <h3 class="import-section-title import-section-title--latest">Latest games</h3>
           <span id="import-lichess-status" class="import-lichess-status" role="status" aria-live="polite">Connect a Lichess token in Settings to load your latest games.</span>
           <div class="import-lichess-scroll">
             <div id="import-lichess-list" class="import-lichess-list"></div>
             <button id="import-lichess-more" type="button" class="import-lichess-more">Load more</button>
           </div>
+        </div>
+        <div class="import-dialog-actions">
+          <button id="import-cancel" type="button">Cancel</button>
+          <button id="import-confirm" type="button">Import</button>
         </div>
       </div>
     </div>

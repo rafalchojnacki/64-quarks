@@ -46,17 +46,9 @@ const POSITION_GLYPH_IDS = POSITION_GLYPHS.map((glyph) => glyph.id);
 
 const importBtn = document.getElementById('import-btn');
 const clearBtn = document.getElementById('clear-btn');
-const importBtnOriginalHtml = importBtn ? importBtn.innerHTML : '';
-let newAnalysisView = false;
 const clearMovesBtn = document.getElementById('clear-moves-btn');
 const clearAnnotationsBtn = document.getElementById('clear-annotations-btn');
 const importDialog = document.getElementById('import-dialog');
-const sideInnerPanel = document.querySelector('.side-inner-panel');
-if (sideInnerPanel && importDialog.parentElement !== sideInnerPanel) sideInnerPanel.appendChild(importDialog);
-const analysisSection = document.getElementById('eval-section');
-const sidebarSplit = document.getElementById('sidebar-split');
-const moviesSection = document.querySelector('.movies-section');
-const boardColumn = document.querySelector('.board-column');
 const importInput = document.getElementById('import-input');
 const importError = document.getElementById('import-error');
 const importWarning = document.getElementById('import-warning');const importCancel = document.getElementById('import-cancel');
@@ -1372,47 +1364,21 @@ function closeImportDialog() {
   importBtn.setAttribute('aria-expanded', 'false');
 }
 
-function openNewAnalysisView() {
-  if (newAnalysisView) return;
-  newAnalysisView = true;
+function openImportDialog() {
   importInput.value = '';
   importError.hidden = true;
   const willOverride = moveTree.children.length > 0 || currentFen !== START_FEN;
   importWarning.hidden = !willOverride;
-  if (analysisSection) analysisSection.hidden = true;
-  if (sidebarSplit) sidebarSplit.hidden = true;
-  if (moviesSection) moviesSection.hidden = true;
   importDialog.hidden = false;
-  importBtn.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M19 12H5M12 19l-7-7 7-7" /></svg><span>Back to the current analysis</span>';
   importBtn.setAttribute('aria-expanded', 'true');
-  if (boardColumn) boardColumn.classList.add('is-new-analysis-view');
-  if (metaPanelEl) metaPanelEl.classList.add('is-new-analysis-view');
-  if (clearBtn) clearBtn.disabled = true;
-  ground.set({ viewOnly: true, movable: { free: false, color: 'both', dests: new Map(), showDests: false, events: {} }, drawable: { enabled: false } });
   loadLichessGames();
   importInput.focus();
-}
-
-function closeNewAnalysisView() {
-  if (!newAnalysisView) return;
-  newAnalysisView = false;
-  if (analysisSection) analysisSection.hidden = false;
-  if (sidebarSplit) sidebarSplit.hidden = false;
-  if (moviesSection) moviesSection.hidden = false;
-  importDialog.hidden = true;
-  importBtn.innerHTML = importBtnOriginalHtml;
-  importBtn.setAttribute('aria-expanded', 'false');
-  if (boardColumn) boardColumn.classList.remove('is-new-analysis-view');
-  if (metaPanelEl) metaPanelEl.classList.remove('is-new-analysis-view');
-  if (clearBtn) clearBtn.disabled = moveTree.children.length === 0 && currentFen === START_FEN;
-  ground.set({ viewOnly: false, drawable: { enabled: true } });
-  refresh();
 }
 
 function importText() {
   const text = importInput.value.trim();
   if (importFen(text) || importPgn(text)) {
-    closeNewAnalysisView();
+    closeImportDialog();
   } else {
     importError.hidden = false;
   }
@@ -1623,7 +1589,7 @@ promotionOverlay.addEventListener('click', (event) => {
   }
 });
 
-if (importCancel) importCancel.addEventListener('click', closeNewAnalysisView);
+importCancel.addEventListener('click', closeImportDialog);
 importConfirm.addEventListener('click', importText);
 // segmented group handles clicks
 importLichessMore.addEventListener('click', async () => {
@@ -1654,6 +1620,8 @@ deleteConfirm.addEventListener('click', () => {
   if (action) action();
 });
 
+importBtn.addEventListener('click', openImportDialog);
+
 if (clearBtn) {
   clearBtn.addEventListener('click', () => {
     if (moveTree.children.length === 0 && currentFen === START_FEN) return;
@@ -1665,11 +1633,6 @@ if (clearBtn) {
     });
   });
 }
-
-importBtn.addEventListener('click', () => {
-  if (newAnalysisView) closeNewAnalysisView();
-  else openNewAnalysisView();
-});
 
 // Clearing discards every move, so it always asks first. The button is disabled
 // when there are no moves, so the confirm dialog is only reachable with moves present.
@@ -1729,8 +1692,8 @@ function applyPositionGlyphShortcut(index) {
 }
 
 document.addEventListener('keydown', (event) => {
-  if (event.key === 'Escape' && newAnalysisView) {
-    closeNewAnalysisView();
+  if (event.key === 'Escape' && !importDialog.hidden) {
+    closeImportDialog();
     return;
   }
   if (event.key === 'Escape' && shareDialog && !shareDialog.hidden) {
@@ -1756,7 +1719,7 @@ document.addEventListener('keydown', (event) => {
   }
   if (isEditableTarget(event.target)) return;
   if (pendingPromotion) return;
-  if (newAnalysisView) return;
+
   if (event.altKey && !event.ctrlKey && !event.shiftKey && !event.metaKey && event.key.toLowerCase() === 'g') {
     event.preventDefault();
     if (pendingTimerChord) {
