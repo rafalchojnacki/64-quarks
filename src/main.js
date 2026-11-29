@@ -51,7 +51,7 @@ const clearAnnotationsBtn = document.getElementById('clear-annotations-btn');
 const importDialog = document.getElementById('import-dialog');
 const importInput = document.getElementById('import-input');
 const importError = document.getElementById('import-error');
-const importWarning = document.getElementById('import-warning');const importCancel = document.getElementById('import-cancel');
+const importWarning = document.getElementById('import-warning');const importClose = document.getElementById('import-close');
 const importConfirm = document.getElementById('import-confirm');
 let importShowingLichess = false;
 const importLichessStatus = document.getElementById('import-lichess-status');
@@ -1291,7 +1291,7 @@ function importFen(fen) {
   return true;
 }
 
-function importPgn(pgn) {
+function importPgn(pgn, playerColor = null) {
   try {
     const { tags, sanitized } = parsePgnTags(pgn);
     const importedGame = new Chess();
@@ -1346,7 +1346,11 @@ function importPgn(pgn) {
     lastScrolledNodeId = null;
     currentFen = parent.fen;
     game = replay;
-    flipped = rootFen.split(/\s+/)[1] === 'b';
+    if (playerColor) {
+      flipped = playerColor === 'black';
+    } else {
+      flipped = rootFen.split(/\s+/)[1] === 'b';
+    }
     nextNodeId = importedNodeId;
     reindexTree();
     resetMoveSelection();
@@ -1547,7 +1551,7 @@ async function loadLichessGames(count = lichessGameCount, append = false) {
       `;
       box.addEventListener('click', () => {
         const pgn = lichessGameToPgn(game);
-        const ok = importPgn(pgn);
+        const ok = importPgn(pgn, ownerColor);
         if (ok) {
           closeImportDialog();
         } else {
@@ -1589,7 +1593,7 @@ promotionOverlay.addEventListener('click', (event) => {
   }
 });
 
-importCancel.addEventListener('click', closeImportDialog);
+importClose.addEventListener('click', closeImportDialog);
 importConfirm.addEventListener('click', importText);
 // segmented group handles clicks
 importLichessMore.addEventListener('click', async () => {

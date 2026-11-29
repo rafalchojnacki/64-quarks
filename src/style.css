@@ -904,7 +904,35 @@ main {
 }
 
 .import-dialog-panel {
-  width: min(100%, 760px);
+  width: min(100%, 820px);
+  position: relative;
+}
+
+.import-dialog-close {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  color: var(--text-muted);
+  background: transparent;
+  border: 1px solid var(--glass-border);
+  border-radius: 7px;
+  cursor: pointer;
+}
+
+.import-dialog-close svg {
+  width: 14px;
+  height: 14px;
+}
+
+.import-dialog-close:hover {
+  color: var(--text-main);
+  background: var(--hover-bg);
 }
 
 #import-input {
@@ -944,6 +972,27 @@ main {
 }
 .eval-external-data-warning:not([hidden]) {
   display: block;
+}
+
+.import-input-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 8px;
+}
+
+.import-input-actions button {
+  padding: 7px 11px;
+  color: var(--text-main);
+  font: inherit;
+  font-size: 13px;
+  background: transparent;
+  border: 1px solid var(--glass-border);
+  border-radius: 7px;
+  cursor: pointer;
+}
+
+.import-input-actions button:hover {
+  background: var(--hover-bg);
 }
 
 .import-dialog-actions {
@@ -1069,9 +1118,9 @@ main {
 
 .import-tab-panel {
   margin-top: 14px;
-  height: 560px;
-  min-height: 560px;
-  max-height: 560px;
+  height: 640px;
+  min-height: 640px;
+  max-height: 640px;
   overflow-y: auto;
   overflow-x: hidden;
   display: block;
