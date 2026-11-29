@@ -1068,11 +1068,19 @@ main {
 }
 
 .import-tab-panel {
-  min-height: 360px;
-  max-height: 360px;
-  overflow: hidden;
-  display: flex;
-  flex-direction: column;
+  margin-top: 14px;
+  height: 560px;
+  min-height: 560px;
+  max-height: 560px;
+  overflow-y: auto;
+  overflow-x: hidden;
+  display: block;
+  padding-right: 14px;
+  scrollbar-gutter: stable;
+}
+
+.import-tab-panel #import-input {
+  flex: none;
 }
 
 .import-tab-panel[hidden] {
@@ -1081,10 +1089,8 @@ main {
 
 .import-lichess-scroll {
   margin-top: 12px;
-  flex: 1 1 auto;
-  min-height: 0;
-  overflow: auto;
-  padding-right: 20px;
+  overflow: visible;
+  padding-right: 0;
 }
 
 .import-lichess-list {
@@ -1102,6 +1108,19 @@ main {
   letter-spacing: 0.04em;
 }
 
+.import-section-title {
+  font-size: 12px;
+  font-weight: bold;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-main);
+  margin: 8px 0 6px;
+}
+
+.import-section-title--latest {
+  margin-top: 16px;
+}
+
 .import-lichess-section-games {
   display: flex;
   flex-direction: column;
@@ -1112,6 +1131,8 @@ main {
   display: flex;
   gap: 10px;
   align-items: stretch;
+  width: 100%;
+  box-sizing: border-box;
 }
 
 .import-lichess-miniboard {

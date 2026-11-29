@@ -12,7 +12,7 @@ import '@fontsource/geist-sans/700.css';
 import { evalPanel } from './eval/panel.js';
 import { initSidebarSplit } from './sidebar-split.js';
 import { initMovesSettings, loadMoveLayout } from './move-layout.js';
-import { segmentedGroup } from './ui.js';
+
 import { fetchLichessAccount, fetchLichessGames, LichessError } from './eval/lichess.js';
 
 const START_FEN = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
@@ -45,7 +45,6 @@ const MOVE_GLYPH_IDS = MOVE_GLYPHS.map((glyph) => glyph.id);
 const POSITION_GLYPH_IDS = POSITION_GLYPHS.map((glyph) => glyph.id);
 
 const importBtn = document.getElementById('import-btn');
-const clearBtn = document.getElementById('clear-btn');
 const clearMovesBtn = document.getElementById('clear-moves-btn');
 const clearAnnotationsBtn = document.getElementById('clear-annotations-btn');
 const importDialog = document.getElementById('import-dialog');
@@ -53,18 +52,6 @@ const importInput = document.getElementById('import-input');
 const importError = document.getElementById('import-error');
 const importWarning = document.getElementById('import-warning');const importCancel = document.getElementById('import-cancel');
 const importConfirm = document.getElementById('import-confirm');
-const importSourceGroup = document.getElementById('import-source-group');
-const importPanelPaste = document.getElementById('import-panel-paste');
-const importPanelLichess = document.getElementById('import-panel-lichess');
-
-const importSourceSeg = segmentedGroup(
-  importSourceGroup,
-  [
-    { value: 'lichess', label: 'Lichess' },
-    { value: 'paste', label: 'Paste PGN/FEN' },
-  ],
-  (value) => switchImportTab(value),
-);
 let importShowingLichess = false;
 const importLichessStatus = document.getElementById('import-lichess-status');
 const importLichessMore = document.getElementById('import-lichess-more');
@@ -520,7 +507,6 @@ function refresh() {
   navNext.disabled = !entry.children.length;
   navLast.disabled = !mainChildOf(entry);
   if (clearMovesBtn) clearMovesBtn.disabled = moveTree.children.length === 0;
-  if (clearBtn) clearBtn.disabled = moveTree.children.length === 0 && currentFen === START_FEN;
   if (clearAnnotationsBtn) clearAnnotationsBtn.disabled = !hasAnnotations();
   renderMoveList();
   renderMoveSelector();
@@ -1376,16 +1362,6 @@ function closeImportDialog() {
   importBtn.setAttribute('aria-expanded', 'false');
 }
 
-function switchImportTab(tab) {
-  const isPaste = tab === 'paste';
-  importShowingLichess = !isPaste;
-  importPanelPaste.hidden = !isPaste;
-  importPanelLichess.hidden = isPaste;
-  importSourceSeg.setValue(tab);
-  if (!isPaste) loadLichessGames();
-  else importInput.focus();
-}
-
 function openImportDialog() {
   importInput.value = '';
   importError.hidden = true;
@@ -1393,7 +1369,8 @@ function openImportDialog() {
   importWarning.hidden = !willOverride;
   importDialog.hidden = false;
   importBtn.setAttribute('aria-expanded', 'true');
-  switchImportTab('lichess');
+  loadLichessGames();
+  importInput.focus();
 }
 
 function importText() {
@@ -1535,17 +1512,6 @@ async function loadLichessGames(count = lichessGameCount, append = false) {
     const newGames = games.slice(already);
     if (append) lichessGameCount = games.length;
     for (const game of newGames) {
-      const sectionTitle = lichessGameSectionTitle(game);
-      let section = [...importLichessList.querySelectorAll('.import-lichess-section')].find((node) => node.dataset.title === sectionTitle);
-      if (!section) {
-        section = document.createElement('div');
-        section.className = 'import-lichess-section';
-        section.dataset.title = sectionTitle;
-        section.innerHTML = `<div class="import-lichess-section-title">${escapeHtml(sectionTitle)}</div><div class="import-lichess-section-games"></div>`;
-        importLichessList.appendChild(section);
-      }
-      const sectionGames = section.querySelector('.import-lichess-section-games');
-
       const box = document.createElement('div');
       box.role = 'button';
       box.tabIndex = 0;
@@ -1587,7 +1553,7 @@ async function loadLichessGames(count = lichessGameCount, append = false) {
           importLichessStatus.textContent = 'Could not import this game.';
         }
       });
-      sectionGames.appendChild(box);
+      importLichessList.appendChild(box);
 
       const boardEl = box.querySelector(`#${miniboardId}`);
       if (boardEl) {
@@ -1653,18 +1619,6 @@ deleteConfirm.addEventListener('click', () => {
 });
 
 importBtn.addEventListener('click', openImportDialog);
-
-if (clearBtn) {
-  clearBtn.addEventListener('click', () => {
-    if (moveTree.children.length === 0 && currentFen === START_FEN) return;
-    openConfirmDialog({
-      title: 'Clear all moves?',
-      message: 'Deletes all moves and resets the board to the starting position. This cannot be undone.',
-      label: 'Clear',
-      onConfirm: resetGame,
-    });
-  });
-}
 
 // Clearing discards every move, so it always asks first. The button is disabled
 // when there are no moves, so the confirm dialog is only reachable with moves present.
