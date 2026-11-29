@@ -45,6 +45,7 @@ const MOVE_GLYPH_IDS = MOVE_GLYPHS.map((glyph) => glyph.id);
 const POSITION_GLYPH_IDS = POSITION_GLYPHS.map((glyph) => glyph.id);
 
 const importBtn = document.getElementById('import-btn');
+const clearBtn = document.getElementById('clear-btn');
 const clearMovesBtn = document.getElementById('clear-moves-btn');
 const clearAnnotationsBtn = document.getElementById('clear-annotations-btn');
 const importDialog = document.getElementById('import-dialog');
@@ -506,6 +507,7 @@ function refresh() {
   navPrev.disabled = entry.id === moveTree.id;
   navNext.disabled = !entry.children.length;
   navLast.disabled = !mainChildOf(entry);
+  if (clearBtn) clearBtn.disabled = moveTree.children.length === 0 && currentFen === START_FEN;
   if (clearMovesBtn) clearMovesBtn.disabled = moveTree.children.length === 0;
   if (clearAnnotationsBtn) clearAnnotationsBtn.disabled = !hasAnnotations();
   renderMoveList();
@@ -1619,6 +1621,18 @@ deleteConfirm.addEventListener('click', () => {
 });
 
 importBtn.addEventListener('click', openImportDialog);
+
+if (clearBtn) {
+  clearBtn.addEventListener('click', () => {
+    if (moveTree.children.length === 0 && currentFen === START_FEN) return;
+    openConfirmDialog({
+      title: 'Clear all moves?',
+      message: 'Deletes all moves and resets the board to the starting position. This cannot be undone.',
+      label: 'Clear',
+      onConfirm: resetGame,
+    });
+  });
+}
 
 // Clearing discards every move, so it always asks first. The button is disabled
 // when there are no moves, so the confirm dialog is only reachable with moves present.
