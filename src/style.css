@@ -862,6 +862,46 @@ main {
   display: none;
 }
 
+/* New Analysis view lives inside the side panel instead of as a modal. */
+.side-inner-panel .import-dialog[hidden],
+.analysis-section[hidden],
+.movies-section[hidden],
+#sidebar-split[hidden] {
+  display: none;
+}
+
+.side-inner-panel .import-dialog-panel {
+  width: 100%;
+  padding: 0;
+  background: none;
+  border: none;
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  border-radius: 0;
+}
+
+.side-inner-panel .import-dialog {
+  position: static;
+  inset: auto;
+  z-index: auto;
+  display: block;
+  padding: 0;
+  background: none;
+  align-items: stretch;
+  justify-content: stretch;
+}
+
+.board-column.is-new-analysis-view .board-frame {
+  filter: blur(4px);
+  pointer-events: none;
+}
+
+#meta-panel.is-new-analysis-view {
+  filter: blur(4px);
+  pointer-events: none;
+}
+
 .delete-dialog-panel,
 .import-dialog-panel {
   width: min(100%, 360px);
@@ -934,6 +974,11 @@ main {
 
 .import-warning {
   color: var(--glyph-tint-2) !important;
+  font-family: "Geist Sans", sans-serif;
+}
+
+.import-dialog-actions button {
+  font-family: "Geist Sans", sans-serif;
 }
 
 .eval-external-data-warning {
@@ -993,6 +1038,9 @@ main {
   color: var(--on-accent);
   background: var(--accent);
   border-color: var(--accent);
+  padding: 5px 9px;
+  font-size: 12px;
+  font-family: "Geist Sans", sans-serif;
 }
 
 .import-source-group {
@@ -1042,6 +1090,7 @@ main {
   padding: 6px 10px;
   color: var(--text-main);
   font: inherit;
+  font-family: "Geist Sans", sans-serif;
   font-size: 12px;
   background: transparent;
   border: 1px solid var(--glass-border);
