@@ -57,9 +57,9 @@
             <div class="side-panel-bg"></div>
             <div class="side-inner-panel">
               <div class="side-actions" role="group" aria-label="Game actions">
-                <button id="import-btn" type="button" class="side-action" title="New Analysis (Alt+G, I)" aria-label="New Analysis" aria-haspopup="dialog">
+                <button id="import-btn" type="button" class="side-action" title="Import (Alt+G, I)" aria-label="Import" aria-haspopup="dialog">
                   <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M4 22h14a2 2 0 0 0 2-2V7l-5-5H6a2 2 0 0 0-2 2v4" /><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M14 2v4a2 2 0 0 0 2 2h4" /><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M2 15h10" /><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="m9 18 3-3-3-3" /></svg>
-                  <span>New Analysis</span>
+                  <span>Import</span>
                 </button>
                 <button id="clear-btn" type="button" class="side-action" title="Clear all moves" aria-label="Clear all moves">
                    <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" /><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M3 3v5h5" /></svg>
@@ -94,7 +94,7 @@
                         <div class="settings-item">
                           <span class="settings-item-label">
                             <span class="settings-item-title">Lichess token</span>
-                            <span class="settings-item-desc">Needed for the games database, linked-account peer ratings, and importing your games in the New Analysis dialog. Not affiliated with Lichess. <br /><a href="https://lichess.org/account/oauth/token/create?scopes[]=study:read&scopes[]=study:write" target="_blank" rel="noopener noreferrer">Get your token</a></span>
+                            <span class="settings-item-desc">Needed for the games database, linked-account peer ratings, and importing your games in the Import dialog. Not affiliated with Lichess. <br /><a href="https://lichess.org/account/oauth/token/create?scopes[]=study:read&scopes[]=study:write" target="_blank" rel="noopener noreferrer">Get your token</a></span>
                           </span>
                           <div class="eval-token-control">
                             <div class="eval-token-row">
@@ -320,7 +320,7 @@
         <button id="import-close" type="button" class="import-dialog-close" aria-label="Close">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M6 6l12 12M18 6L6 18" /></svg>
         </button>
-        <h2 id="import-dialog-title">New Analysis</h2>
+        <h2 id="import-dialog-title">Import</h2>
         <p id="import-warning" class="import-warning" hidden>⚠ Importing will replace the current game</p>
         <div class="import-tab-panel">
           <h3 class="import-section-title">Custom game or position</h3>
