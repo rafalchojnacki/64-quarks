@@ -34,14 +34,16 @@ cg-board {
 }
 
 /* Arrows and circles fully opaque (Chessground's base CSS sets 0.6). */
-#board .cg-wrap .cg-shapes {
-  opacity: 1;
+#board .cg-shapes {
+  opacity: 0.8;
 }
 
-/* White outline around arrows and circles on dark pages only. */
-:root:not([data-theme="birch"]):not([data-theme="paper"]) #board .cg-wrap .cg-shapes {
-  filter: drop-shadow(0 0 1px #fff) drop-shadow(0 0 1px #fff);
+/* Board arrows themselves never fade, including while being drawn or erased. */
+#board .cg-shapes line {
+  opacity: 1 !important;
+  stroke-opacity: 1 !important;
 }
+
 
 /*
  * Swept delta arrowhead: a filled triangle with a notched back and a sharp tip, in the arrow's color.
@@ -74,15 +76,15 @@ cg-board {
 :root[data-theme="birch"],
 :root[data-theme="paper"] {
   --arrow-green: #15781b;
-  --arrow-green-tail: #4f9a54;
+  --arrow-green-tail: #15781b;
   --arrow-red: #882020;
-  --arrow-red-tail: #a65858;
+  --arrow-red-tail: #882020;
   --arrow-blue: #003088;
-  --arrow-blue-tail: #4064a6;
+  --arrow-blue-tail: #003088;
   --arrow-yellow: #e68f00;
-  --arrow-yellow-tail: #ecab40;
+  --arrow-yellow-tail: #e68f00;
   --arrow-grey: #5f6570;
-  --arrow-grey-tail: #878b94;
+  --arrow-grey-tail: #5f6570;
 }
 
 /* Arrow gradient stops (set in main.js by brush name). */

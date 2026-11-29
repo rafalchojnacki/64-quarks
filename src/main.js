@@ -456,6 +456,7 @@ function paintArrowTails() {
       for (const offset of ['0', '1']) {
         const stop = document.createElementNS(SVG_NS, 'stop');
         stop.setAttribute('offset', offset);
+        stop.setAttribute('stop-opacity', '1');
         gradient.appendChild(stop);
       }
       arrowTailDefs.appendChild(gradient);
@@ -470,6 +471,7 @@ function paintArrowTails() {
     tailStop.setAttribute('class', `arrow-tail arrow-${name}`);
     headStop.setAttribute('class', `arrow-head arrow-${name}`);
     line.setAttribute('stroke', `url(#${id})`);
+    line.setAttribute('opacity', '1');
   });
   while (arrowTailDefs.children.length > lines.length) arrowTailDefs.lastElementChild.remove();
 }
@@ -486,7 +488,7 @@ function observeArrows() {
     subtree: true,
     childList: true,
     attributes: true,
-    attributeFilter: ['x1', 'y1', 'x2', 'y2', 'stroke'],
+    attributeFilter: ['x1', 'y1', 'x2', 'y2', 'stroke', 'opacity'],
   });
 }
 observeArrows();
