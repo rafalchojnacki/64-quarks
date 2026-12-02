@@ -1221,7 +1221,8 @@ function onMove(orig, dest) {
   }
 
   if (candidates.some((move) => move.promotion)) {
-    ground.set({ fen: currentFen });
+    // Leave the board as chessground already moved the pawn to `dest` while the
+    // picker is open. refresh() (on cancel) or commitMove() (on choice) resets it.
     openPromotion(orig, dest, candidates[0].color);
     return;
   }
@@ -1234,6 +1235,13 @@ function onMove(orig, dest) {
 
 function openPromotion(orig, dest, color) {
   pendingPromotion = { orig, dest, color };
+  const cancelBtn = document.createElement('button');
+  cancelBtn.type = 'button';
+  cancelBtn.className = 'promotion-close';
+  cancelBtn.title = 'Cancel';
+  cancelBtn.setAttribute('aria-label', 'Cancel promotion');
+  cancelBtn.textContent = '\u00d7';
+  cancelBtn.addEventListener('click', cancelPromotion);
   promotionMenu.replaceChildren(
     ...PROMOTION_PIECES.map((piece) => {
       const btn = document.createElement('button');
@@ -1247,8 +1255,41 @@ function openPromotion(orig, dest, color) {
       btn.addEventListener('click', () => completePromotion(piece));
       return btn;
     }),
+    cancelBtn,
   );
   promotionOverlay.hidden = false;
+  positionPromotionMenu(dest);
+}
+
+// Places the picker beside the promotion square: a vertical column in the square's
+// file, opening toward the centre of the board, clamped to the viewport.
+function positionPromotionMenu(dest) {
+  const boardRect = boardEl.getBoundingClientRect();
+  const size = boardRect.width / 8;
+  const file = dest.charCodeAt(0) - 'a'.charCodeAt(0);
+  const rank = Number(dest[1]) - 1;
+  const flippedView = orientation() === 'black';
+  const col = flippedView ? 7 - file : file;
+  const row = flippedView ? rank : 7 - rank;
+  const squareLeft = boardRect.left + col * size;
+  const squareTop = boardRect.top + row * size;
+
+  const menuRect = promotionMenu.getBoundingClientRect();
+  const margin = 8;
+  const openDown = row < 4;
+  const idealTop = openDown ? squareTop : squareTop + size - menuRect.height;
+  const idealLeft = squareLeft + size / 2 - menuRect.width / 2;
+  const left = Math.min(Math.max(idealLeft, margin), window.innerWidth - menuRect.width - margin);
+  const top = Math.min(Math.max(idealTop, margin), window.innerHeight - menuRect.height - margin);
+  promotionMenu.style.left = `${left}px`;
+  promotionMenu.style.top = `${top}px`;
+}
+
+// Dismisses the picker and restores the board to the current position, so the pawn
+// returns to its origin square.
+function cancelPromotion() {
+  closePromotion();
+  refresh();
 }
 
 function closePromotion() {
@@ -1587,10 +1628,7 @@ async function loadLichessGames(count = lichessGameCount, append = false) {
 
 
 promotionOverlay.addEventListener('click', (event) => {
-  if (event.target === promotionOverlay) {
-    closePromotion();
-    refresh();
-  }
+  if (event.target === promotionOverlay) cancelPromotion();
 });
 
 importClose.addEventListener('click', closeImportDialog);
@@ -1713,8 +1751,7 @@ document.addEventListener('keydown', (event) => {
     return;
   }
   if (event.key === 'Escape' && pendingPromotion) {
-    closePromotion();
-    refresh();
+    cancelPromotion();
     return;
   }
   if (event.key === 'Escape' && settingsMenu && !settingsMenu.hidden) {

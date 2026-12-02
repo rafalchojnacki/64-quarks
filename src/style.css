@@ -2045,7 +2045,9 @@ main {
 }
 
 .promotion-menu {
+  position: fixed;
   display: flex;
+  flex-direction: column;
   gap: 8px;
   padding: 12px;
   background: var(--glass-bg-strong);
@@ -2073,6 +2075,23 @@ main {
 }
 
 .promotion-menu button:hover {
+  border-color: var(--accent);
+}
+
+.promotion-menu .promotion-close {
+  width: 58px;
+  height: 28px;
+  padding: 0;
+  font-size: 20px;
+  line-height: 1;
+  color: var(--text-main);
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid var(--glass-border);
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.promotion-menu .promotion-close:hover {
   border-color: var(--accent);
 }
 
