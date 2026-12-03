@@ -271,7 +271,7 @@ const ground = Chessground(boardEl, {
   fen: START_FEN,
   coordinates: false,
   viewOnly: false,
-  drawable: { enabled: true, onChange: onShapesChange, brushes: SHAPE_BRUSHES },
+  drawable: { enabled: true, onChange: onShapesChange, brushes: SHAPE_BRUSHES, defaultSnapToValidMove: false },
   movable: {
     free: false,
     showDests: true,
