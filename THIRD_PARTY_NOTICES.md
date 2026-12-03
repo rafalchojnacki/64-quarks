@@ -32,7 +32,8 @@ Source code of this app: https://github.com/rafalchojnacki/64-quarks
 |---|---|---|---|---|
 | `maia3-js` | 0.2.0 | MIT | Cem Unuvar | `public/licenses/MIT-maia3-js.txt` |
 | `onnxruntime-web` (and `onnxruntime-common`) | 1.31.1 | MIT | Microsoft Corporation | `public/licenses/MIT-onnxruntime.txt`. The npm package ships no license file; the text is taken from the upstream repository (https://github.com/microsoft/onnxruntime). The bundled WASM may include further third-party code under its own licenses, listed in the upstream `ThirdPartyNotices.txt`. |
-| `chess.js` | 1.4.0 | BSD-2-Clause | Jeff Hlywa | `public/licenses/BSD-2-Clause-chess.js.txt` |
+| `chessops` | 0.15.2 | GPL-3.0-or-later | Niklas Fiekas | `public/licenses/GPL-3.0.txt`. Chess rules, FEN, SAN and PGN parsing. |
+| `@badrap/result` | 0.3.1 | MIT | Badrap Oy (Joachim Viide) | `public/licenses/MIT-badrap-result.txt`. Dependency of chessops. |
 | `@lichess-org/chessground` | 10.1.1 | GPL-3.0-or-later | Lichess Team | `public/licenses/GPL-3.0.txt` |
 | `@fontsource/geist-mono` (Geist Mono font) | 5.3.0 | SIL Open Font License 1.1 | The Geist Project Authors | `public/licenses/OFL-1.1-geist-mono.txt` |
 | `@fontsource/geist-sans` (Geist Sans font) | 5.3.0 | SIL Open Font License 1.1 | © 2023 Vercel, made in collaboration with basement.studio | `public/licenses/OFL-1.1-geist-sans.txt` |

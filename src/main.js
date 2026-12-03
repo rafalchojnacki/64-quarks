@@ -1,5 +1,15 @@
-import { Chess } from 'chess.js';
+import { parsePgn } from 'chessops/pgn';
 import { Chessground } from '@lichess-org/chessground';
+import {
+  fenOf,
+  isCheck as positionInCheck,
+  isGameOver as isGameOverPosition,
+  legalMoves,
+  playLegal,
+  playSan,
+  playUci,
+  positionFromFen,
+} from './rules.js';
 import '@lichess-org/chessground/assets/chessground.base.css';
 import '@fontsource/geist-mono/400.css';
 import '@fontsource/geist-mono/500.css';
@@ -142,17 +152,15 @@ function metadataFromHeaders(headers) {
   return metadata;
 }
 
-// Reads the tag pairs of a PGN, honouring \" and \\ escapes in values (chess.js
-// does not unescape them). Returns the values and the PGN with every tag line
-// removed except FEN/SetUp, which chess.js needs to set up the start position.
+// Reads the tag pairs written in a PGN, honouring \" and \\ escapes in values.
+// Only explicit tags are returned; chessops would also fill in default headers.
 function parsePgnTags(pgn) {
   const tagLine = /^[ \t]*\[(\w+)[ \t]+"((?:[^"\\\n]|\\.)*)"[ \t]*\][ \t]*$/gm;
   const tags = {};
   for (const match of pgn.matchAll(tagLine)) {
     tags[match[1]] = match[2].replace(/\\(.)/g, '$1');
   }
-  const sanitized = pgn.replace(tagLine, (line, key) => (DERIVED_TAGS.has(key) ? line : ''));
-  return { tags, sanitized };
+  return tags;
 }
 
 function formatTagValue(value) {
@@ -358,17 +366,13 @@ function isCheck(fen) {
 }
 
 function makeGame(fen) {
-  try {
-    return new Chess(fen);
-  } catch {
-    return null;
-  }
+  return positionFromFen(fen);
 }
 
 function legalDests() {
   const dests = new Map();
-  if (!game || game.isGameOver()) return dests;
-  for (const move of game.moves({ verbose: true })) {
+  if (!game || isGameOverPosition(game)) return dests;
+  for (const move of legalMoves(game)) {
     const targets = dests.get(move.from);
     if (targets) targets.push(move.to);
     else dests.set(move.from, [move.to]);
@@ -492,7 +496,7 @@ function refresh() {
     fen: currentFen,
     orientation: ori,
     turnColor: turn,
-    check: game ? game.isCheck() : isCheck(currentFen),
+    check: game ? positionInCheck(game) : isCheck(currentFen),
     lastMove: showLastMove && entry && entry.from ? [entry.from, entry.to] : undefined,
     movable: {
       free: false,
@@ -917,7 +921,7 @@ function commitMove(move, moveNumber, color) {
   }
   const entry = {
     id: newNodeId(),
-    fen: game.fen(),
+    fen: fenOf(game),
     san: move.san,
     from: move.from,
     to: move.to,
@@ -934,7 +938,7 @@ function commitMove(move, moveNumber, color) {
   if (!parent.mainChildId) parent.mainChildId = entry.id;
   reindexTree();
   currentNodeId = entry.id;
-  currentFen = game.fen();
+  currentFen = fenOf(game);
   refresh();
 }
 
@@ -943,20 +947,9 @@ function commitMove(move, moveNumber, color) {
 function playUciLine(ucis) {
   for (const uci of ucis) {
     game = makeGame(currentFen);
-    const moveNumber = game.moveNumber();
-    const color = game.turn();
-    let move = null;
-    try {
-      move = game.move({
-        from: uci.slice(0, 2),
-        to: uci.slice(2, 4),
-        promotion: uci.length > 4 ? uci[4] : undefined,
-      });
-    } catch {
-      move = null;
-    }
+    const move = game ? playUci(game, uci) : null;
     if (!move) break;
-    commitMove(move, moveNumber, color);
+    commitMove(move, move.moveNumber, move.color);
   }
 }
 
@@ -1211,7 +1204,7 @@ function onMove(orig, dest) {
     return;
   }
 
-  const candidates = game.moves({ verbose: true }).filter(
+  const candidates = legalMoves(game).filter(
     (move) => move.from === orig && move.to === dest,
   );
 
@@ -1227,10 +1220,12 @@ function onMove(orig, dest) {
     return;
   }
 
-  const moveNumber = game.moveNumber();
-  const color = game.turn();
-  const move = game.move({ from: orig, to: dest });
-  commitMove(move, moveNumber, color);
+  const move = playLegal(game, { from: orig, to: dest });
+  if (!move) {
+    refresh();
+    return;
+  }
+  commitMove(move, move.moveNumber, move.color);
 }
 
 function openPromotion(orig, dest, color) {
@@ -1302,14 +1297,12 @@ function completePromotion(piece) {
   if (!pendingPromotion) return;
   const { orig, dest } = pendingPromotion;
   closePromotion();
-  try {
-    const moveNumber = game.moveNumber();
-    const color = game.turn();
-    const move = game.move({ from: orig, to: dest, promotion: piece });
-    commitMove(move, moveNumber, color);
-  } catch {
+  const move = game ? playLegal(game, { from: orig, to: dest, promotion: piece }) : null;
+  if (!move) {
     refresh();
+    return;
   }
+  commitMove(move, move.moveNumber, move.color);
 }
 
 function importFen(fen) {
@@ -1334,46 +1327,34 @@ function importFen(fen) {
 
 function importPgn(pgn, playerColor = null) {
   try {
-    const { tags, sanitized } = parsePgnTags(pgn);
-    const importedGame = new Chess();
-    importedGame.loadPgn(sanitized);
-    const headers = importedGame.getHeaders();
-    const rootFen = headers.FEN || START_FEN;
+    const tags = parsePgnTags(pgn);
+    const [parsed] = parsePgn(pgn);
+    if (!parsed) return false;
+    const mainline = [...parsed.moves.mainline()];
+    if (!mainline.length && !Object.keys(tags).length) return false;
+    const rootFen = tags.FEN || START_FEN;
     if (!isValidFen(rootFen)) return false;
-    const replay = new Chess(rootFen);
-    const moves = importedGame.history({ verbose: true });
-    if (!moves.length && !Object.keys(headers).length) return false;
-
-    const commentsByFen = new Map();
-    for (const { fen, comment } of importedGame.getComments()) {
-      const existing = commentsByFen.get(fen);
-      commentsByFen.set(fen, existing ? `${existing} ${comment}` : comment);
-    }
+    const replay = positionFromFen(rootFen);
+    if (!replay) return false;
 
     const tree = createRoot(rootFen, metadataFromHeaders(tags));
     let parent = tree;
     let importedNodeId = 1;
-    for (const importedMove of moves) {
-      const moveNumber = replay.moveNumber();
-      const color = replay.turn();
-      const move = replay.move({
-        from: importedMove.from,
-        to: importedMove.to,
-        promotion: importedMove.promotion,
-      });
+    for (const node of mainline) {
+      const move = playSan(replay, node.san);
       if (!move) return false;
       const entry = {
         id: `node-${importedNodeId++}`,
-        fen: replay.fen(),
+        fen: fenOf(replay),
         san: move.san,
         from: move.from,
         to: move.to,
         promotion: move.promotion || null,
-        moveNumber,
-        color,
+        moveNumber: move.moveNumber,
+        color: move.color,
         moveGlyph: null,
         positionGlyph: null,
-        engineEval: parseEngineEval(commentsByFen.get(replay.fen())),
+        engineEval: parseEngineEval((node.comments || []).join(' ')),
         children: [],
         mainChildId: null,
       };
@@ -1506,15 +1487,11 @@ function lichessGameSectionTitle(game) {
 }
 
 function lichessFinalFen(game) {
-  try {
-    const chess = new Chess();
-    for (const san of String(game.moves || '').split(/\s+/)) {
-      if (san) chess.move(san);
-    }
-    return chess.fen();
-  } catch {
-    return 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
+  const pos = positionFromFen(START_FEN);
+  for (const san of String(game.moves || '').split(/\s+/)) {
+    if (san && !playSan(pos, san)) return START_FEN;
   }
+  return fenOf(pos);
 }
 
 function lichessOwnerColor(game, username) {

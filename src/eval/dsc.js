@@ -3,7 +3,7 @@
 // Masters probability column. The ONNX file is not shipped by default: place a
 // converted file at public/models/dsc-23m-fen.onnx, or host it elsewhere and
 // update DSC_MODEL_URL below.
-import { Chess } from 'chess.js';
+import { legalMoves, positionFromFen, sideToMove } from '../rules.js';
 
 export const DSC_MODEL_URL = 'https://pub-30bb575c84bc40baa6d228c2660de2ad.r2.dev/dsc-23m-fen.onnx';
 
@@ -85,11 +85,11 @@ function encodePosition(fen) {
 }
 
 function legalData(fen) {
-  const board = new Chess(fen);
-  const whiteToMove = board.turn() === 'w';
+  const pos = positionFromFen(fen);
+  const whiteToMove = pos ? sideToMove(pos) === 'w' : true;
   const legal = new Uint8Array(16384);
   const indexToUci = new Map();
-  for (const move of board.moves({ verbose: true })) {
+  for (const move of pos ? legalMoves(pos) : []) {
     const from = squareIndex(move.from);
     const to = squareIndex(move.to);
     const of = orient(from, whiteToMove);

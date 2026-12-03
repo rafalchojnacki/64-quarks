@@ -5,7 +5,7 @@ move tree, and see engine lines with human-likelihood data.
 
 ## Features
 
-- Board with move tree, PGN import and export, and a timer.
+- Board with move tree, PGN import and export (parsed with chessops), and a timer.
 - Evaluation panel: Stockfish 18 (lite, WASM) lines with win/draw/loss.
 - Peer and Masters columns from the Lichess opening explorer (needs a token).
   Peer data uses blitz games; the Masters database holds classical games only.

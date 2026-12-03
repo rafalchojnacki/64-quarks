@@ -1,4 +1,4 @@
-import { Chess } from 'chess.js';
+import { isGameOver as isGameOverPosition, positionFromFen } from '../rules.js';
 import { swapWdl } from './format.js';
 
 // Hosted on Hugging Face rather than bundled: the ~88 MiB model exceeds
@@ -148,6 +148,6 @@ export async function predictPositionWdl({ fen, rating }) {
 }
 
 function isGameOver(fen) {
-  const chess = new Chess(fen);
-  return chess.isGameOver();
+  const pos = positionFromFen(fen);
+  return pos ? isGameOverPosition(pos) : false;
 }

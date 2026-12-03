@@ -1,4 +1,4 @@
-import { Chess } from 'chess.js';
+import { boardGrid as boardGridOf, fenOf, piecesOf, playUci, positionFromFen } from '../rules.js';
 
 // Scores are stored as UCI reports them: from the side to move's point of view.
 export const MATE_CP = 10000;
@@ -112,26 +112,14 @@ export function wdlFromWhite(moverWdl, moverColor) {
 
 // Applies a UCI move to a FEN. Returns the new FEN, or null if the move is illegal.
 export function applyUci(fen, uci) {
-  const chess = new Chess(fen);
-  const move = tryMove(chess, uci);
-  return move ? chess.fen() : null;
-}
-
-function tryMove(chess, uci) {
-  try {
-    return chess.move({
-      from: uci.slice(0, 2),
-      to: uci.slice(2, 4),
-      promotion: uci.length > 4 ? uci[4] : undefined,
-    });
-  } catch {
-    return null;
-  }
+  const pos = positionFromFen(fen);
+  return pos && playUci(pos, uci) ? fenOf(pos) : null;
 }
 
 // SAN of one UCI move in a position, or null if the move is illegal.
 export function uciToSan(fen, uci) {
-  const move = tryMove(new Chess(fen), uci);
+  const pos = positionFromFen(fen);
+  const move = pos && playUci(pos, uci);
   return move ? move.san : null;
 }
 
@@ -139,23 +127,21 @@ export function uciToSan(fen, uci) {
 // One entry per ply of a UCI line: SAN, move number, side that moved, and the
 // FEN after the move. Stops at the first illegal move.
 export function uciLineParts(fen, uciMoves, maxPlies = 10) {
-  const chess = new Chess(fen);
+  const pos = positionFromFen(fen);
   const parts = [];
+  if (!pos) return parts;
   for (const uci of uciMoves.slice(0, maxPlies)) {
-    const color = chess.turn();
-    const moveNumber = chess.moveNumber();
-    const move = tryMove(chess, uci);
+    const move = playUci(pos, uci);
     if (!move) break;
-    parts.push({ san: move.san, color, moveNumber, fen: chess.fen() });
+    parts.push({ san: move.san, color: move.color, moveNumber: move.moveNumber, fen: fenOf(pos) });
   }
   return parts;
 }
 
 // 8x8 grid of piece codes such as 'wK' or 'bp' (null for empty), rank 8 first.
 export function boardGrid(fen) {
-  return new Chess(fen)
-    .board()
-    .map((row) => row.map((square) => (square ? `${square.color}${square.type.toUpperCase()}` : null)));
+  const pos = positionFromFen(fen);
+  return pos ? boardGridOf(pos) : [];
 }
 
 export function sideToMoveOf(fen) {
@@ -170,21 +156,18 @@ export function formatPercent(value) {
 const MATERIAL_VALUES = { p: 1, n: 3, b: 3, r: 5, q: 9 };
 
 export function materialSummary(fen) {
-  const chess = new Chess(fen);
+  const pos = positionFromFen(fen);
   const counts = {
     w: { K: 0, Q: 0, R: 0, B: 0, N: 0, P: 0 },
     b: { K: 0, Q: 0, R: 0, B: 0, N: 0, P: 0 },
   };
   let white = 0;
   let black = 0;
-  for (const row of chess.board()) {
-    for (const square of row) {
-      if (!square) continue;
-      const value = MATERIAL_VALUES[square.type] ?? 0;
-      counts[square.color][square.type.toUpperCase()] += 1;
-      if (square.color === 'w') white += value;
-      else black += value;
-    }
+  for (const piece of pos ? piecesOf(pos) : []) {
+    const value = MATERIAL_VALUES[piece.type] ?? 0;
+    counts[piece.color][piece.type.toUpperCase()] += 1;
+    if (piece.color === 'w') white += value;
+    else black += value;
   }
   const balance = white - black;
   const countText = (color) =>
