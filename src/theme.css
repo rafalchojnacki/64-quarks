@@ -55,21 +55,22 @@ cg-board {
   stroke-linejoin: round;
 }
 /*
- * Arrow and circle colors. Dark pages (default, navy, graphite, walnut) get muted
- * shades; light pages (birch, paper) get the brighter ones. *-tail is the lighter
- * end of each arrow's gradient.
+ * Arrow and circle colors. Dark pages (default/navy, graphite, walnut) get brighter
+ * shades for contrast against the dark page; light pages (birch, paper) get the
+ * deeper ones. Black stays black: it already contrasts with every board. *-tail is
+ * the lighter end of each arrow's gradient.
  */
 :root {
-  --arrow-green: #0f4a1c;
-  --arrow-green-tail: #0f4a1c;
-  --arrow-red: #5a1515;
-  --arrow-red-tail: #5a1515;
-  --arrow-blue: #0b2a66;
-  --arrow-blue-tail: #0b2a66;
-  --arrow-yellow: #7a5000;
-  --arrow-yellow-tail: #7a5000;
-  --arrow-grey: #3a3f48;
-  --arrow-grey-tail: #3a3f48;
+  --arrow-green: #3ddc64;
+  --arrow-green-tail: #3ddc64;
+  --arrow-red: #ff6b6b;
+  --arrow-red-tail: #ff6b6b;
+  --arrow-blue: #6aa8ff;
+  --arrow-blue-tail: #6aa8ff;
+  --arrow-yellow: #ffc233;
+  --arrow-yellow-tail: #ffc233;
+  --arrow-grey: #9aa1ad;
+  --arrow-grey-tail: #9aa1ad;
   --arrow-black: #000000;
   --arrow-black-tail: #000000;
 }
