@@ -61,10 +61,10 @@
                   <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M4 22h14a2 2 0 0 0 2-2V7l-5-5H6a2 2 0 0 0-2 2v4" /><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M14 2v4a2 2 0 0 0 2 2h4" /><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M2 15h10" /><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="m9 18 3-3-3-3" /></svg>
                   <span>Import</span>
                 </button>
-                <button id="clear-btn" type="button" class="side-action" title="Clear all moves" aria-label="Clear all moves">
-                   <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" /><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M3 3v5h5" /></svg>
-                   <span>Clear</span>
-                 </button>
+                <button id="games-btn" type="button" class="side-action" title="My games" aria-label="My games" aria-haspopup="dialog">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01" /></svg>
+                  <span>My games</span>
+                </button>
 <div class="settings-widget">
                   <button id="settings-toggle" type="button" title="Settings" aria-label="Settings" aria-expanded="false" aria-pressed="false">
                     <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -303,6 +303,9 @@
                     </button>
                   </div>
                   <div class="nav-buttons panel-action-buttons" role="group" aria-label="Position actions">
+                    <button id="clear-btn" type="button" title="Clear all moves" aria-label="Clear all moves">
+                      <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" /><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M3 3v5h5" /></svg>
+                    </button>
                     <button id="share-btn" type="button" title="Share position and game" aria-label="Share position and game" aria-haspopup="dialog">
                       <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="18" cy="5" r="3" fill="none" stroke="currentColor" stroke-width="2" /><circle cx="6" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="2" /><circle cx="18" cy="19" r="3" fill="none" stroke="currentColor" stroke-width="2" /><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M8.59 13.51l6.83 3.98M15.41 6.51l-6.82 3.98" /></svg>
                     </button>
@@ -322,18 +325,27 @@
         </button>
         <h2 id="import-dialog-title">Import</h2>
         <p id="import-warning" class="import-warning" hidden>⚠ Importing will replace the current game</p>
-        <div class="import-tab-panel">
-          <h3 class="import-section-title">Custom game or position</h3>
-          <textarea id="import-input" rows="7" spellcheck="false" autocomplete="off" placeholder="Paste a custom game PGN or position FEN"></textarea>
+        <div class="import-body">
+          <textarea id="import-input" rows="7" spellcheck="false" autocomplete="off" placeholder="Paste a game PGN or position FEN"></textarea>
           <div class="import-input-actions">
             <button id="import-confirm" type="button">Import</button>
           </div>
           <p id="import-error" class="import-error" hidden>Paste a valid FEN or PGN.</p>
-          <h3 class="import-section-title import-section-title--latest">Latest games</h3>
-          <span id="import-lichess-status" class="import-lichess-status" role="status" aria-live="polite">Connect a Lichess token in Settings to load your latest games.</span>
+        </div>
+      </div>
+    </div>
+    <div id="games-dialog" class="import-dialog games-dialog" role="dialog" aria-modal="true" aria-labelledby="games-dialog-title" hidden>
+      <div class="import-dialog-panel">
+        <button id="games-close" type="button" class="import-dialog-close" aria-label="Close">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M6 6l12 12M18 6L6 18" /></svg>
+        </button>
+        <h2 id="games-dialog-title">My Recent Games</h2>
+        <p id="games-warning" class="import-warning" hidden>⚠ Importing will replace the current game</p>
+        <div class="games-body">
+          <span id="games-status" class="import-lichess-status" role="status" aria-live="polite">Connect a Lichess token in Settings to load your latest games.</span>
           <div class="import-lichess-scroll">
-            <div id="import-lichess-list" class="import-lichess-list"></div>
-            <button id="import-lichess-more" type="button" class="import-lichess-more">Load more</button>
+            <div id="games-list" class="import-lichess-list"></div>
+            <button id="games-more" type="button" class="import-lichess-more">Load more</button>
           </div>
         </div>
       </div>

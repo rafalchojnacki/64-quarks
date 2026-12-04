@@ -61,12 +61,16 @@ const clearAnnotationsBtn = document.getElementById('clear-annotations-btn');
 const importDialog = document.getElementById('import-dialog');
 const importInput = document.getElementById('import-input');
 const importError = document.getElementById('import-error');
-const importWarning = document.getElementById('import-warning');const importClose = document.getElementById('import-close');
+const importWarning = document.getElementById('import-warning');
+const importClose = document.getElementById('import-close');
 const importConfirm = document.getElementById('import-confirm');
-let importShowingLichess = false;
-const importLichessStatus = document.getElementById('import-lichess-status');
-const importLichessMore = document.getElementById('import-lichess-more');
-const importLichessList = document.getElementById('import-lichess-list');
+const gamesBtn = document.getElementById('games-btn');
+const gamesDialog = document.getElementById('games-dialog');
+const gamesClose = document.getElementById('games-close');
+const gamesWarning = document.getElementById('games-warning');
+const gamesStatus = document.getElementById('games-status');
+const gamesMore = document.getElementById('games-more');
+const gamesList = document.getElementById('games-list');
 let lichessGameCount = 10;
 const boardEl = document.getElementById('board');
 const moveIndicator = document.getElementById('move-indicator');
@@ -1397,8 +1401,21 @@ function openImportDialog() {
   importWarning.hidden = !willOverride;
   importDialog.hidden = false;
   importBtn.setAttribute('aria-expanded', 'true');
-  loadLichessGames();
   importInput.focus();
+}
+
+function closeGamesDialog() {
+  gamesDialog.hidden = true;
+  gamesBtn.setAttribute('aria-expanded', 'false');
+}
+
+function openGamesDialog() {
+  const willOverride = moveTree.children.length > 0 || currentFen !== START_FEN;
+  gamesWarning.hidden = !willOverride;
+  gamesDialog.hidden = false;
+  gamesBtn.setAttribute('aria-expanded', 'true');
+  loadLichessGames();
+  gamesClose.focus();
 }
 
 function importText() {
@@ -1505,18 +1522,19 @@ function lichessOwnerColor(game, username) {
 async function loadLichessGames(count = lichessGameCount, append = false) {
   if (!append) {
     lichessGameCount = count;
-    importLichessList.innerHTML = '';
-    importLichessStatus.textContent = 'Loading latest games…';
-    importLichessStatus.hidden = false;
+    gamesList.innerHTML = '';
+    gamesMore.hidden = true;
+    gamesStatus.textContent = 'Loading latest games…';
+    gamesStatus.hidden = false;
   } else {
-    importLichessStatus.hidden = true;
+    gamesStatus.hidden = true;
   }
   const settings = evalPanel.settings || {};
   let token = settings.token || '';
   let username = settings.lichessUsername || '';
   try {
     if (!token) {
-      importLichessStatus.textContent = 'Connect a Lichess token in Settings to load your latest games.';
+      gamesStatus.textContent = 'Connect a Lichess token in Settings to load your latest games.';
       return;
     }
     if (!username) {
@@ -1524,15 +1542,15 @@ async function loadLichessGames(count = lichessGameCount, append = false) {
       if (evalPanel.updateSettings) evalPanel.updateSettings({ lichessUsername: username });
     }
     const games = await fetchLichessGames(username, token, count);
-    if (!append) importLichessStatus.hidden = true;
+    if (!append) gamesStatus.hidden = true;
     if (!games.length) {
       if (!append) {
-        importLichessStatus.hidden = false;
-        importLichessStatus.textContent = 'No games found.';
+        gamesStatus.hidden = false;
+        gamesStatus.textContent = 'No games found.';
       }
       return;
     }
-    const already = append ? importLichessList.children.length : 0;
+    const already = append ? gamesList.children.length : 0;
     const newGames = games.slice(already);
     if (append) lichessGameCount = games.length;
     for (const game of newGames) {
@@ -1571,13 +1589,13 @@ async function loadLichessGames(count = lichessGameCount, append = false) {
         const pgn = lichessGameToPgn(game);
         const ok = importPgn(pgn, ownerColor);
         if (ok) {
-          closeImportDialog();
+          closeGamesDialog();
         } else {
-          importLichessStatus.hidden = false;
-          importLichessStatus.textContent = 'Could not import this game.';
+          gamesStatus.hidden = false;
+          gamesStatus.textContent = 'Could not import this game.';
         }
       });
-      importLichessList.appendChild(box);
+      gamesList.appendChild(box);
 
       const boardEl = box.querySelector(`#${miniboardId}`);
       if (boardEl) {
@@ -1596,9 +1614,10 @@ async function loadLichessGames(count = lichessGameCount, append = false) {
         }
       }
     }
+    gamesMore.hidden = false;
   } catch (error) {
-    importLichessStatus.hidden = false;
-    importLichessStatus.textContent = error instanceof LichessError ? error.message : 'Could not load games.';
+    gamesStatus.hidden = false;
+    gamesStatus.textContent = error instanceof LichessError ? error.message : 'Could not load games.';
   }
 }
 
@@ -1610,16 +1629,20 @@ promotionOverlay.addEventListener('click', (event) => {
 
 importClose.addEventListener('click', closeImportDialog);
 importConfirm.addEventListener('click', importText);
-// segmented group handles clicks
-importLichessMore.addEventListener('click', async () => {
-  const originalText = importLichessMore.textContent;
-  importLichessMore.textContent = 'Loading...';
-  importLichessMore.disabled = true;
+gamesBtn.addEventListener('click', openGamesDialog);
+gamesClose.addEventListener('click', closeGamesDialog);
+gamesDialog.addEventListener('click', (event) => {
+  if (event.target === gamesDialog) closeGamesDialog();
+});
+gamesMore.addEventListener('click', async () => {
+  const originalText = gamesMore.textContent;
+  gamesMore.textContent = 'Loading...';
+  gamesMore.disabled = true;
   try {
     await loadLichessGames(lichessGameCount + 10, true);
   } finally {
-    importLichessMore.textContent = originalText || 'Load more';
-    importLichessMore.disabled = false;
+    gamesMore.textContent = originalText || 'Load more';
+    gamesMore.disabled = false;
   }
 });
 importDialog.addEventListener('click', (event) => {
@@ -1713,6 +1736,10 @@ function applyPositionGlyphShortcut(index) {
 document.addEventListener('keydown', (event) => {
   if (event.key === 'Escape' && !importDialog.hidden) {
     closeImportDialog();
+    return;
+  }
+  if (event.key === 'Escape' && !gamesDialog.hidden) {
+    closeGamesDialog();
     return;
   }
   if (event.key === 'Escape' && shareDialog && !shareDialog.hidden) {

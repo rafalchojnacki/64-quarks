@@ -1116,7 +1116,12 @@ main {
   100% { border-color: var(--accent); }
 }
 
-.import-tab-panel {
+.import-body {
+  margin-top: 14px;
+}
+
+/* Games list: fixed height so the dialog keeps its size while games load. */
+.games-body {
   margin-top: 14px;
   height: 640px;
   min-height: 640px;
@@ -1126,14 +1131,6 @@ main {
   display: block;
   padding-right: 14px;
   scrollbar-gutter: stable;
-}
-
-.import-tab-panel #import-input {
-  flex: none;
-}
-
-.import-tab-panel[hidden] {
-  display: none;
 }
 
 .import-lichess-scroll {
@@ -1155,19 +1152,6 @@ main {
   color: var(--text-muted);
   text-transform: uppercase;
   letter-spacing: 0.04em;
-}
-
-.import-section-title {
-  font-size: 12px;
-  font-weight: bold;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: var(--text-main);
-  margin: 8px 0 6px;
-}
-
-.import-section-title--latest {
-  margin-top: 16px;
 }
 
 .import-lichess-section-games {
@@ -1556,6 +1540,7 @@ main {
 
 #import-btn svg,
 #clear-annotations-btn svg,
+#clear-btn svg,
 #share-btn svg {
   width: 18px;
   height: 18px;
