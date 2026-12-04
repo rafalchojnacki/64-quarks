@@ -483,6 +483,7 @@ main {
   margin-left: auto;
 }
 
+.side-actions #games-btn,
 .side-actions #import-btn {
   padding-left: 0;
 }
