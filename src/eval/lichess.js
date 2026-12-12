@@ -161,7 +161,7 @@ export function fetchLichessAccount(token) {
 // game objects (NDJSON), newest first. Needs a token for the user's own games;
 // anonymous access is throttled and only sees public games.
 export function fetchLichessGames(username, token, max = 10) {
-  const url = `https://lichess.org/api/games/user/${encodeURIComponent(username)}?max=${encodeURIComponent(String(max))}&opening=true`;
+  const url = `https://lichess.org/api/games/user/${encodeURIComponent(username)}?max=${encodeURIComponent(String(max))}&opening=true&clocks=true`;
   return enqueue(async () => {
     let response;
     try {

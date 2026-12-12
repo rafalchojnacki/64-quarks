@@ -222,7 +222,7 @@ body::after {
 
 .brand-watermark {
   position: absolute;
-  top: calc(var(--frame-size) - var(--frame-pad) - var(--frame-coord) - var(--frame-gap));
+  top: calc(var(--strip-space) + var(--frame-size) - var(--frame-pad) - var(--frame-coord) - var(--frame-gap));
   right: calc(100% + 16px);
   transform: rotate(90deg);
   transform-origin: top right;
@@ -253,6 +253,9 @@ main {
   --frame-coord: 1.4rem;
   --frame-extra: calc(2 * var(--frame-pad) + 2 * var(--frame-gap) + 2 * var(--frame-coord));
   --frame-size: calc(var(--board-size) + var(--frame-extra));
+  /* Height of a player strip plus the gap to the board. Zero when strips are off. */
+  --strip-h: 1.9rem;
+  --strip-space: calc(var(--strip-h) + var(--board-column-gap));
   --fen-row-height: 40px;
   --board-column-gap: 12px;
   --board-panel-gap: 36px;
@@ -312,6 +315,7 @@ main {
   align-self: flex-start;
   width: var(--meta-panel-width);
   min-height: var(--frame-size);
+  margin-top: var(--strip-space);
   display: flex;
   flex-direction: column;
   gap: 6px;
@@ -1564,6 +1568,69 @@ main {
     0 28px 60px -28px rgba(0, 0, 0, 0.85);
 }
 
+/* Strip above and below the board: captured pieces with the material
+   difference on the left, the remaining time on the right. */
+.player-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  box-sizing: border-box;
+  width: var(--frame-size);
+  max-width: 100%;
+  height: var(--strip-h);
+  padding: 0 14px;
+  color: var(--text-main);
+  font-family: "Geist Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.player-strip.is-active .strip-clock {
+  color: var(--accent);
+}
+
+.strip-captures {
+  display: flex;
+  align-items: center;
+  gap: 1px;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.strip-piece {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  background-repeat: no-repeat;
+  background-position: center;
+  background-size: contain;
+}
+
+.strip-diff {
+  flex: none;
+  margin-left: 8px;
+  opacity: 0.8;
+  font-variant-numeric: tabular-nums;
+}
+
+.strip-clock {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+}
+
+.strip-clock[hidden] {
+  display: none;
+}
+
+main.strips-off {
+  --strip-space: 0px;
+}
+
+main.strips-off .player-strip {
+  display: none;
+}
+
 .coords-ranks {
   display: flex;
   flex-direction: column;
@@ -2135,6 +2202,10 @@ main {
     width: 100%;
     max-width: var(--frame-size);
     align-items: stretch;
+  }
+
+  .meta-panel {
+    margin-top: 0;
   }
 
   .fen-panel {

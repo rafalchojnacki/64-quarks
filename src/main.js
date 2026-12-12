@@ -1,6 +1,7 @@
 import { parsePgn } from 'chessops/pgn';
 import { Chessground } from '@lichess-org/chessground';
 import {
+  captureOfMove,
   fenOf,
   isCheck as positionInCheck,
   isGameOver as isGameOverPosition,
@@ -119,6 +120,7 @@ let pendingImportChord = false;
 let pendingImportChordTimeout = null;
 let showDests = localStorage.getItem('64-quarks.showDests') !== 'false';
 let showLastMove = localStorage.getItem('64-quarks.showLastMove') !== 'false';
+let showStrips = localStorage.getItem('64-quarks.showStrips') !== 'false';
 let currentPieces = localStorage.getItem('64-quarks.pieces') || 'staunty';
 const STATE_KEY = '64-quarks.state';
 
@@ -323,6 +325,36 @@ function parseEngineEval(comment) {
   return Number.isFinite(value) ? { type: 'cp', value } : null;
 }
 
+// Remaining time from a PGN [%clk h:mm:ss] or [%clk m:ss] comment, in seconds.
+function parseClock(comment) {
+  if (!comment) return null;
+  const match = /\[%clk\s+(?:(\d+):)?(\d+):(\d+(?:\.\d+)?)\]/i.exec(comment);
+  if (!match) return null;
+  const [, hours = '0', minutes, seconds] = match;
+  return Number(hours) * 3600 + Number(minutes) * 60 + Number(seconds);
+}
+
+// PGN clock tag value for a number of seconds, e.g. 185.5 -> "0:03:05.5".
+function formatClockTag(seconds) {
+  const tenths = Math.max(0, Math.round(seconds * 10));
+  const hours = Math.floor(tenths / 36000);
+  const minutes = Math.floor((tenths % 36000) / 600);
+  const secs = ((tenths % 600) / 10).toFixed(1).padStart(4, '0');
+  return `${hours}:${String(minutes).padStart(2, '0')}:${secs}`;
+}
+
+// Clock shown in the player strips: "4:32" or "9.4" under ten seconds.
+function formatClockDisplay(seconds) {
+  if (typeof seconds !== 'number' || !Number.isFinite(seconds)) return '';
+  const total = Math.max(0, seconds);
+  if (total < 10) return total.toFixed(1);
+  const whole = Math.floor(total);
+  const hours = Math.floor(whole / 3600);
+  const minutes = Math.floor((whole % 3600) / 60);
+  const secs = String(whole % 60).padStart(2, '0');
+  return hours > 0 ? `${hours}:${String(minutes).padStart(2, '0')}:${secs}` : `${minutes}:${secs}`;
+}
+
 function renderCoords(orientation) {
   const horizontal = orientation === 'white' ? FILES : [...FILES].reverse();
   const vertical = orientation === 'white' ? RANKS : [...RANKS].reverse();
@@ -489,6 +521,77 @@ function observeArrows() {
 }
 observeArrows();
 
+const PIECE_VALUES = { p: 1, n: 3, b: 3, r: 5, q: 9 };
+const CAPTURE_ORDER = ['q', 'r', 'b', 'n', 'p'];
+const playerStrips = {
+  top: { el: document.getElementById('strip-top') },
+  bottom: { el: document.getElementById('strip-bottom') },
+};
+const mainEl = document.querySelector('main');
+
+// Pieces captured by each side along the path from the root to `node`, so the
+// strips follow the variation being viewed. Keys are the capturing side.
+function capturesOnPath(node) {
+  const captures = { w: [], b: [] };
+  let child = node;
+  let parent = parentOf(child);
+  while (parent) {
+    const capture = captureOfMove(parent.fen, child.from, child.to);
+    if (capture) captures[child.color].push(capture);
+    child = parent;
+    parent = parentOf(child);
+  }
+  return captures;
+}
+
+const materialOf = (pieces) => pieces.reduce((sum, piece) => sum + PIECE_VALUES[piece.type], 0);
+
+// Remaining time of `side`: the clock recorded after its most recent move on the path.
+function clockOnPath(node, side) {
+  for (let current = node; current; current = parentOf(current)) {
+    if (current.color === side && typeof current.clock === 'number') return current.clock;
+  }
+  return null;
+}
+
+function renderPlayerStrip(strip, side, node, captures, turn) {
+  const opponent = side === 'w' ? 'b' : 'w';
+  const pieces = [...captures[side]].sort(
+    (a, b) => CAPTURE_ORDER.indexOf(a.type) - CAPTURE_ORDER.indexOf(b.type),
+  );
+  const diff = materialOf(captures[side]) - materialOf(captures[opponent]);
+  const items = pieces.map((piece) => {
+    const icon = document.createElement('span');
+    icon.className = 'strip-piece';
+    icon.style.backgroundImage = `var(--piece-${piece.color}${piece.type.toUpperCase()})`;
+    return icon;
+  });
+  if (diff > 0) {
+    const badge = document.createElement('span');
+    badge.className = 'strip-diff';
+    badge.textContent = `+${diff}`;
+    items.push(badge);
+  }
+  strip.el.querySelector('.strip-captures').replaceChildren(...items);
+
+  const clockEl = strip.el.querySelector('.strip-clock');
+  const clock = clockOnPath(node, side);
+  clockEl.textContent = formatClockDisplay(clock);
+  clockEl.hidden = clock === null;
+  strip.el.classList.toggle('is-active', turn === side);
+}
+
+function renderPlayerStrips(turn, ori) {
+  mainEl?.classList.toggle('strips-off', !showStrips);
+  if (!showStrips) return;
+  const node = currentNode();
+  const captures = capturesOnPath(node);
+  const bottomSide = ori === 'white' ? 'w' : 'b';
+  const topSide = bottomSide === 'w' ? 'b' : 'w';
+  renderPlayerStrip(playerStrips.top, topSide, node, captures, turn);
+  renderPlayerStrip(playerStrips.bottom, bottomSide, node, captures, turn);
+}
+
 function refresh() {
   const entry = currentNode();
   currentFen = entry.fen;
@@ -510,6 +613,7 @@ function refresh() {
     },
   });
   renderCoords(ori);
+  renderPlayerStrips(turn === 'white' ? 'w' : 'b', ori);
   setTurn(turn === 'white' ? 'w' : 'b');
   navFirst.disabled = entry.id === moveTree.id;
   navPrev.disabled = entry.id === moveTree.id;
@@ -1359,6 +1463,7 @@ function importPgn(pgn, playerColor = null) {
         moveGlyph: null,
         positionGlyph: null,
         engineEval: parseEngineEval((node.comments || []).join(' ')),
+        clock: parseClock((node.comments || []).join(' ')),
         children: [],
         mainChildId: null,
       };
@@ -1480,7 +1585,13 @@ function lichessGameToPgn(game) {
   if (game.opening?.eco) lines.push(`[ECO "${game.opening.eco}"]`);
   if (game.opening?.name) lines.push(`[Opening "${String(game.opening.name).replace(/"/g, '\\"')}"]`);
   lines.push('');
-  lines.push(game.moves || '');
+  const sans = String(game.moves || '').split(' ').filter(Boolean);
+  const clocks = Array.isArray(game.clocks) ? game.clocks : [];
+  // Lichess reports the clock after each ply in centiseconds.
+  const movetext = sans
+    .map((san, index) => (typeof clocks[index] === 'number' ? `${san} { [%clk ${formatClockTag(clocks[index] / 100)}] }` : san))
+    .join(' ');
+  lines.push(movetext);
   lines.push(result);
   return lines.join('\n');
 }
@@ -1928,6 +2039,11 @@ function formatEvalComment(engineEval) {
   return `{ [%eval ${engineEval.value.toFixed(2)}] }`;
 }
 
+function formatClockComment(clock) {
+  if (typeof clock !== 'number' || !Number.isFinite(clock)) return '';
+  return `{ [%clk ${formatClockTag(clock)}] }`;
+}
+
 function formatMoveToken(node, forceNumber, includeAnnotations = true) {
   const parts = [];
   if (node.color === 'w') parts.push(`${node.moveNumber}. ${node.san}`);
@@ -1937,6 +2053,8 @@ function formatMoveToken(node, forceNumber, includeAnnotations = true) {
     if (POSITION_GLYPH_BY_ID.has(node.positionGlyph)) parts.push(`$${node.positionGlyph}`);
     const evalComment = formatEvalComment(node.engineEval);
     if (evalComment) parts.push(evalComment);
+    const clockComment = formatClockComment(node.clock);
+    if (clockComment) parts.push(clockComment);
   }
   return parts.join(' ');
 }
@@ -2226,6 +2344,7 @@ const settingsToggle = document.getElementById('settings-toggle');
 const settingsMenu = document.getElementById('settings-menu');
 const showDestsInput = document.getElementById('setting-show-dests');
 const showLastMoveInput = document.getElementById('setting-show-last-move');
+const showStripsInput = document.getElementById('setting-show-strips');
 const metaPanelEl = document.getElementById('meta-panel');
 const themeButtons = document.querySelectorAll('[data-theme-value]');
 
@@ -2314,6 +2433,17 @@ settingsGroups.forEach((group) => {
 if (showDestsInput) {
   showDestsInput.checked = showDests;
   showDestsInput.closest('.settings-item')?.setAttribute('aria-checked', String(showDests));
+}
+
+if (showStripsInput) {
+  showStripsInput.checked = showStrips;
+  showStripsInput.closest('.settings-item')?.setAttribute('aria-checked', String(showStrips));
+  showStripsInput.addEventListener('change', () => {
+    showStripsInput.closest('.settings-item')?.setAttribute('aria-checked', String(showStripsInput.checked));
+    showStrips = showStripsInput.checked;
+    localStorage.setItem('64-quarks.showStrips', String(showStrips));
+    refresh();
+  });
 }
 
 if (showLastMoveInput) {

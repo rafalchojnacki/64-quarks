@@ -44,6 +44,10 @@
           </aside>
           <div class="board-column">
             <div class="brand-watermark"><span>64 quarks</span></div>
+            <div class="player-strip" id="strip-top">
+                <div class="strip-captures" aria-label="Captured pieces"></div>
+                <span class="strip-clock" hidden></span>
+              </div>
             <div class="board-frame">
               <div class="coords-files" id="coords-files-top"></div>
               <div class="coords-ranks" id="coords-ranks-left"></div>
@@ -52,6 +56,10 @@
               <div class="move-indicator turn-black" id="move-indicator" title="Side to move"></div>
               <div class="coords-files" id="coords-files-bottom"></div>
             </div>
+            <div class="player-strip" id="strip-bottom">
+                <div class="strip-captures" aria-label="Captured pieces"></div>
+                <span class="strip-clock" hidden></span>
+              </div>
           </div>
           <aside class="side-info-panel">
             <div class="side-panel-bg"></div>
@@ -149,6 +157,14 @@
                             <span class="settings-item-desc">Highlight the squares of the last move</span>
                           </span>
                           <input id="setting-show-last-move" type="checkbox" checked />
+                          <span class="settings-switch" aria-hidden="true"></span>
+                        </label>
+                        <label class="settings-item" role="menuitemcheckbox" aria-checked="true">
+                          <span class="settings-item-label">
+                            <span class="settings-item-title">Player strips</span>
+                            <span class="settings-item-desc">Captured pieces, material difference and clock above and below the board</span>
+                          </span>
+                          <input id="setting-show-strips" type="checkbox" checked />
                           <span class="settings-switch" aria-hidden="true"></span>
                         </label>
                         <label class="settings-item" role="menuitemcheckbox" aria-checked="false">

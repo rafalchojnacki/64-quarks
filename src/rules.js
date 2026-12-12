@@ -5,7 +5,7 @@
 import { Chess, castlingSide } from 'chessops/chess';
 import { parseFen, makeFen } from 'chessops/fen';
 import { makeSan, parseSan } from 'chessops/san';
-import { makeSquare } from 'chessops/util';
+import { makeSquare, parseSquare } from 'chessops/util';
 
 const PROMOTION_ROLES = { q: 'queen', r: 'rook', b: 'bishop', n: 'knight' };
 const PROMOTION_LETTERS = { queen: 'q', rook: 'r', bishop: 'b', knight: 'n' };
@@ -122,6 +122,27 @@ export function piecesOf(pos) {
     pieces.push({ color: piece.color === 'white' ? 'w' : 'b', type: ROLE_LETTERS[piece.role] });
   }
   return pieces;
+}
+
+// The piece a move captures, given the FEN before the move and its squares.
+// Returns { color: 'w' | 'b', type: 'p' | 'n' | 'b' | 'r' | 'q' } or null.
+// Covers en passant. Returns null if the FEN or squares are invalid.
+export function captureOfMove(fenBefore, from, to) {
+  const pos = positionFromFen(fenBefore);
+  if (!pos) return null;
+  const fromSquare = parseSquare(from);
+  const toSquare = parseSquare(to);
+  if (fromSquare === undefined || toSquare === undefined) return null;
+  const mover = pos.board.get(fromSquare);
+  const target = pos.board.get(toSquare);
+  if (target) {
+    return { color: target.color === 'white' ? 'w' : 'b', type: ROLE_LETTERS[target.role] };
+  }
+  // En passant: a pawn moving diagonally onto an empty square takes the pawn beside it.
+  if (mover?.role === 'pawn' && fromSquare % 8 !== toSquare % 8) {
+    return { color: mover.color === 'white' ? 'b' : 'w', type: 'p' };
+  }
+  return null;
 }
 
 // 8x8 grid of piece codes such as 'wK' or 'bP' (null for empty), rank 8 first.
