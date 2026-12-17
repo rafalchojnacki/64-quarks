@@ -1596,6 +1596,8 @@ function lichessGameToPgn(game) {
   return lines.join('\n');
 }
 
+const LICHESS_OLDER_SECTION_TITLE = 'Earlier';
+
 function lichessGameSectionTitle(game) {
   const now = new Date();
   const created = new Date(game.createdAt || Date.now());
@@ -1604,14 +1606,7 @@ function lichessGameSectionTitle(game) {
   const yesterday = new Date(now);
   yesterday.setDate(now.getDate() - 1);
   if (sameDay(created, yesterday)) return 'Yesterday';
-  const startOfWeek = new Date(now);
-  const day = startOfWeek.getDay();
-  const diff = day === 0 ? 6 : day - 1;
-  startOfWeek.setDate(startOfWeek.getDate() - diff);
-  startOfWeek.setHours(0, 0, 0, 0);
-  if (created >= startOfWeek) return 'This week';
-  if (created.getMonth() === now.getMonth() && created.getFullYear() === now.getFullYear()) return 'This month';
-  return created.toLocaleString('en-US', { month: 'long', year: 'numeric' });
+  return LICHESS_OLDER_SECTION_TITLE;
 }
 
 function lichessFinalFen(game) {
@@ -1661,7 +1656,7 @@ async function loadLichessGames(count = lichessGameCount, append = false) {
       }
       return;
     }
-    const already = append ? gamesList.children.length : 0;
+    const already = append ? gamesList.querySelectorAll('.import-lichess-game').length : 0;
     const newGames = games.slice(already);
     if (append) lichessGameCount = games.length;
     for (const game of newGames) {
@@ -1706,7 +1701,16 @@ async function loadLichessGames(count = lichessGameCount, append = false) {
           gamesStatus.textContent = 'Could not import this game.';
         }
       });
-      gamesList.appendChild(box);
+      const sectionTitle = lichessGameSectionTitle(game);
+      let section = [...gamesList.querySelectorAll('.import-lichess-section')].find((node) => node.dataset.title === sectionTitle);
+      if (!section) {
+        section = document.createElement('div');
+        section.className = 'import-lichess-section';
+        section.dataset.title = sectionTitle;
+        section.innerHTML = `<div class="import-lichess-section-title">${escapeHtml(sectionTitle)}</div><div class="import-lichess-section-games"></div>`;
+        gamesList.appendChild(section);
+      }
+      section.querySelector('.import-lichess-section-games').appendChild(box);
 
       const boardEl = box.querySelector(`#${miniboardId}`);
       if (boardEl) {
