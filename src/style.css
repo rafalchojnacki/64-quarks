@@ -672,7 +672,7 @@ main {
 
 .move-number {
   padding-right: 2px;
-  color: var(--text-dim);
+  color: var(--text-main);
   font-size: 14px;
 }
 
@@ -688,7 +688,7 @@ main {
   font-size: 14px;
   text-align: left;
   white-space: nowrap;
-  color: var(--text-muted);
+  color: var(--text-main);
   background: transparent;
   border: none;
   border-radius: 6px;
