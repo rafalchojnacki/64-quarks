@@ -803,15 +803,6 @@ main {
   padding: 4px;
 }
 
-.context-menu-label {
-  padding: 3px 6px 6px;
-  font-size: 10px;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-  color: var(--text-dim);
-}
-
 .context-menu-glyphs {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
@@ -848,6 +839,134 @@ main {
   height: 1px;
   margin: 4px 6px;
   background: var(--glass-border);
+}
+
+/* Move and Position glyph sections side by side. */
+.move-context-pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0 8px;
+}
+
+/* Separator between the Move and Position grids, drawn in the column gap. */
+.move-context-pair > .context-menu-section + .context-menu-section {
+  position: relative;
+}
+
+.move-context-pair > .context-menu-section + .context-menu-section::before {
+  content: "";
+  position: absolute;
+  top: 4px;
+  bottom: 4px;
+  left: -4px;
+  width: 1px;
+  background: var(--glass-border);
+}
+
+.move-comment-editor {
+  padding: 4px 6px 6px;
+}
+
+.move-comment-editor textarea {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  padding: 6px 8px;
+  color: inherit;
+  font: inherit;
+  font-size: 13px;
+  line-height: 1.4;
+  resize: vertical;
+  background: var(--glass-bg);
+  border: 1px solid var(--glass-border);
+  border-radius: 5px;
+}
+
+.move-comment-editor textarea:focus {
+  outline: 1px solid color-mix(in srgb, var(--text-dim) 70%, transparent);
+  outline-offset: 0;
+}
+
+.move-menu-footer {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 0 6px 4px;
+}
+
+.move-context-menu button.move-menu-ok,
+.move-context-menu button.move-context-action-button {
+  width: auto;
+  padding: 6px 10px;
+  color: var(--text-main);
+  font: inherit;
+  font-size: 12px;
+  text-align: center;
+  background: transparent;
+  border: 1px solid var(--glass-border);
+  border-radius: 7px;
+  cursor: pointer;
+}
+
+.move-context-menu button.move-menu-ok:hover:not(:disabled),
+.move-context-menu button.move-context-action-button:hover:not(:disabled) {
+  background: var(--hover-bg);
+  border-color: var(--accent);
+}
+
+.move-context-menu button.move-menu-ok:disabled {
+  color: var(--text-disabled);
+  border-color: var(--glass-border);
+  cursor: default;
+}
+
+.move-context-menu .move-menu-footer button.move-context-action-button {
+  margin: 0 auto 0 0;
+}
+
+/* Cancel reads as a link, like "Show full notice": no hover change. */
+.move-context-menu button.move-menu-cancel,
+.move-context-menu button.move-menu-cancel:hover {
+  width: auto;
+  padding: 4px 6px;
+  color: var(--text-dim);
+  font-size: 11px;
+  text-decoration: underline;
+  background: none;
+  border: none;
+  filter: none;
+}
+
+/* Comment under a move in the columns layout: indented to the move column. */
+.move-comment-row {
+  margin: 0 0 6px calc(var(--move-number-width) + 2px);
+  max-width: 100%;
+}
+
+.move-comment {
+  display: block;
+  max-width: 100%;
+  margin: 0;
+  padding: 0;
+  color: var(--text-dim);
+  font: inherit;
+  font-size: 13px;
+  font-style: italic;
+  line-height: 1.4;
+  text-align: left;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+  background: none;
+  border: none;
+  cursor: pointer;
+}
+
+/* Inline layouts: the comment takes its own row below the move. */
+.move-inline .move-comment-inline {
+  flex: 1 0 100%;
+  width: 100%;
+  padding-bottom: 6px;
 }
 
 .delete-dialog,
