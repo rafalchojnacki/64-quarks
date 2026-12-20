@@ -354,6 +354,7 @@ export class EvalPanel {
     this.ratingList = doc.getElementById('eval-rating-list');
     this.previewInput = doc.getElementById('eval-preview');
     this.engineArrowsInput = doc.getElementById('eval-engine-arrows');
+    this.continuationInput = doc.getElementById('eval-continuation-moves');
     this.explorerScoresInput = doc.getElementById('explorer-scores');
     this.tokenInput = doc.getElementById('eval-token');
     this.tokenCheck = doc.getElementById('eval-token-check');
@@ -464,6 +465,7 @@ export class EvalPanel {
     if (this.toggle) this.toggle.addEventListener('change', () => this.setEnabled(this.toggle.checked));
     this.previewInput.addEventListener('change', () => this.updateSettings({ preview: this.previewInput.checked }));
     this.engineArrowsInput?.addEventListener('change', () => this.updateSettings({ showEngineArrows: this.engineArrowsInput.checked }));
+    this.continuationInput?.addEventListener('change', () => this.updateSettings({ showContinuation: this.continuationInput.checked }));
     this.explorerScoresInput?.addEventListener('change', () => this.updateSettings({ explorerScores: this.explorerScoresInput.checked }));
     // The token is applied only after Check validates it (see checkToken).
     this.tokenCheck?.addEventListener('click', (event) => { event.preventDefault(); this.checkToken(); });
@@ -760,16 +762,18 @@ export class EvalPanel {
     this.settings = normalizeSettings({ ...this.settings, ...patch });
     saveSettings(this.settings);
     this.syncControls();
-    // The preview setting only affects display. Any other setting changes the
-    // analysis, so the remembered evaluations are no longer valid.
-    if (Object.keys(patch).some((key) => key !== 'preview')) {
+    // The preview and continuation settings only affect display. Any other setting
+    // changes the analysis, so the remembered evaluations are no longer valid.
+    const displayOnly = ['preview', 'showContinuation'];
+    const affectsAnalysis = Object.keys(patch).some((key) => !displayOnly.includes(key));
+    if (affectsAnalysis) {
       this.cache.clear();
       this.summaryCache.clear();
-    }
-    if (!('preview' in patch)) {
       if (this.mode === 'engineLines') this.run();
       if (this.mode === 'evaluationSummary') this.runEvaluationSummary();
       if (this.mode === 'explorer') this.runExplorer();
+    } else if ('showContinuation' in patch) {
+      this.render();
     }
     if (!this.settings.preview) this.hidePreview();
   }
@@ -782,6 +786,10 @@ export class EvalPanel {
     this.playRateViewGroup.setValue(this.settings.playRateView);
     this.resultsViewGroup.setValue(this.settings.resultsView);
     this.previewInput.checked = this.settings.preview;
+    if (this.continuationInput) {
+      this.continuationInput.checked = this.settings.showContinuation;
+      this.continuationInput.closest('.settings-item')?.setAttribute('aria-checked', String(this.settings.showContinuation));
+    }
     if (this.engineArrowsInput) {
       this.engineArrowsInput.checked = this.settings.showEngineArrows;
       this.engineArrowsInput.closest('.settings-item')?.setAttribute('aria-checked', String(this.settings.showEngineArrows));
@@ -2012,7 +2020,8 @@ export class EvalPanel {
     if (this.settings.resultsView !== 'off') items.push(placeholderWdl());
     if (this.settings.playRateView !== 'off') items.push(this.placeholderCirclesPair());
     primary.append(...items);
-    row.append(primary, el('div', 'eval-skeleton eval-skeleton-cont'));
+    row.append(primary);
+    if (this.settings.showContinuation) row.append(el('div', 'eval-skeleton eval-skeleton-cont'));
     return row;
   }
 
@@ -2082,8 +2091,10 @@ export class EvalPanel {
     }
     row.append(primary);
 
-    const parts = afterFirst ? uciLineParts(afterFirst, line.pv.slice(1), CONTINUATION_PLIES) : [];
-    row.append(this.buildContinuation(line.pv, parts));
+    if (this.settings.showContinuation) {
+      const parts = afterFirst ? uciLineParts(afterFirst, line.pv.slice(1), CONTINUATION_PLIES) : [];
+      row.append(this.buildContinuation(line.pv, parts));
+    }
     return row;
   }
 

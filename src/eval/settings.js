@@ -31,7 +31,7 @@ export const RESULT_VIEWS = [
 
 // token is an optional Lichess API token. Empty means anonymous access.
 
-export const DEFAULT_SETTINGS = { lines: 3, quality: 'standard', rating: 'auto', playRateView: 'both', resultsView: 'peers', preview: false, token: '', lichessUsername: '', explorerScores: true, lichessRatings: null, showEngineArrows: false };
+export const DEFAULT_SETTINGS = { lines: 3, quality: 'standard', rating: 'auto', playRateView: 'both', resultsView: 'peers', preview: false, token: '', lichessUsername: '', explorerScores: true, lichessRatings: null, showEngineArrows: false, showContinuation: true };
 
 const STORAGE_KEY = '64-quarks.eval';
 
@@ -73,5 +73,6 @@ export function normalizeSettings(value) {
     explorerScores: typeof source.explorerScores === 'boolean' ? source.explorerScores : DEFAULT_SETTINGS.explorerScores,
     lichessRatings: lichessRatings && typeof lichessRatings === 'object' ? lichessRatings : DEFAULT_SETTINGS.lichessRatings,
     showEngineArrows: source.showEngineArrows === true,
+    showContinuation: source.showContinuation !== false,
   };
 }
