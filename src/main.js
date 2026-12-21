@@ -1600,57 +1600,84 @@ function importFen(fen) {
   return true;
 }
 
+// Glyph ids for the NAGs of a move: the first move assessment ($1-$6) and the
+// first position assessment ($10-$19) that the app knows. Other NAGs are dropped.
+function glyphsFromNags(nags = []) {
+  return {
+    moveGlyph: nags.find((nag) => MOVE_GLYPH_BY_ID.has(nag)) ?? null,
+    positionGlyph: nags.find((nag) => POSITION_GLYPH_BY_ID.has(nag)) ?? null,
+  };
+}
+
+// Copies the move tree of a parsed PGN node under `parent`. The first child of
+// each node is its main continuation; the others are variations. Every move is
+// replayed from its parent's FEN, so each branch gets its own positions.
+function importPgnChildren(source, parent) {
+  source.children.forEach((child, index) => {
+    const { san, comments = [], startingComments = [], nags = [] } = child.data;
+    const position = positionFromFen(parent.fen);
+    if (!position) throw new Error('Invalid position');
+    const move = playSan(position, san);
+    if (!move) throw new Error(`Illegal move ${san}`);
+    const text = [...startingComments, ...comments].join(' ');
+    const entry = {
+      id: newNodeId(),
+      fen: fenOf(position),
+      san: move.san,
+      from: move.from,
+      to: move.to,
+      promotion: move.promotion || null,
+      moveNumber: move.moveNumber,
+      color: move.color,
+      ...glyphsFromNags(nags),
+      engineEval: parseEngineEval(text),
+      clock: parseClock(text),
+      comment: parseCommentText(text),
+      children: [],
+      mainChildId: null,
+    };
+    parent.children.push(entry);
+    if (index === 0) parent.mainChildId = entry.id;
+    importPgnChildren(child, entry);
+  });
+}
+
 function importPgn(pgn, playerColor = null) {
   try {
     const tags = parsePgnTags(pgn);
     const [parsed] = parsePgn(pgn);
     if (!parsed) return false;
-    const mainline = [...parsed.moves.mainline()];
-    if (!mainline.length && !Object.keys(tags).length) return false;
+    if (!parsed.moves.children.length && !Object.keys(tags).length) return false;
     const rootFen = tags.FEN || START_FEN;
     if (!isValidFen(rootFen)) return false;
-    const replay = positionFromFen(rootFen);
-    if (!replay) return false;
+    if (!positionFromFen(rootFen)) return false;
 
     const tree = createRoot(rootFen, metadataFromHeaders(tags));
+    const previousNextNodeId = nextNodeId;
+    nextNodeId = 1;
+    try {
+      importPgnChildren(parsed.moves, tree);
+    } catch (error) {
+      nextNodeId = previousNextNodeId;
+      throw error;
+    }
+
+    // The mainline ends at the last node reached by following main children.
     let parent = tree;
-    let importedNodeId = 1;
-    for (const node of mainline) {
-      const move = playSan(replay, node.san);
-      if (!move) return false;
-      const entry = {
-        id: `node-${importedNodeId++}`,
-        fen: fenOf(replay),
-        san: move.san,
-        from: move.from,
-        to: move.to,
-        promotion: move.promotion || null,
-        moveNumber: move.moveNumber,
-        color: move.color,
-        moveGlyph: null,
-        positionGlyph: null,
-        engineEval: parseEngineEval((node.comments || []).join(' ')),
-        clock: parseClock((node.comments || []).join(' ')),
-        comment: parseCommentText((node.comments || []).join(' ')),
-        children: [],
-        mainChildId: null,
-      };
-      parent.children.push(entry);
-      parent.mainChildId = entry.id;
-      parent = entry;
+    while (parent.mainChildId) {
+      parent = parent.children.find((child) => child.id === parent.mainChildId);
     }
 
     moveTree = tree;
     currentNodeId = parent.id;
     lastScrolledNodeId = null;
     currentFen = parent.fen;
-    game = replay;
+    game = positionFromFen(parent.fen);
     if (playerColor) {
       flipped = playerColor === 'black';
     } else {
       flipped = rootFen.split(/\s+/)[1] === 'b';
     }
-    nextNodeId = importedNodeId;
     reindexTree();
     resetMoveSelection();
     evalPanel.startEvaluationSession();
