@@ -949,7 +949,7 @@ main {
   max-width: 100%;
   margin: 0;
   padding: 0;
-  color: var(--text-dim);
+  color: var(--accent-light);
   font: inherit;
   font-size: 13px;
   font-style: italic;
