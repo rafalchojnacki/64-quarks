@@ -625,6 +625,26 @@ main {
   white-space: nowrap;
 }
 
+/* A band is one move row with its comment and variations. Odd bands get a faint
+   full-width tint. The negative margin and matching padding widen the tint by 4px
+   on each side without moving the moves. */
+.move-band {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  min-width: 0;
+}
+
+.move-list > .move-band:nth-child(odd of .move-band) {
+  align-self: stretch;
+  margin-inline: -4px;
+  padding-inline: 4px;
+  border-radius: 6px;
+  background:
+    linear-gradient(color-mix(in srgb, var(--text-main) 4%, transparent), color-mix(in srgb, var(--text-main) 4%, transparent));
+}
+
 .variation-group {
   display: flex;
   flex-direction: column;
@@ -1362,6 +1382,18 @@ main {
 .import-lichess-game:hover {
   background: var(--hover-bg);
   border-color: var(--accent);
+}
+
+/* Odd rows get a faint tint so the list reads as a table. Each date section
+   counts its own rows. The hover rule repeats the selector so it still wins. */
+.import-lichess-section-games > .import-lichess-game:nth-child(odd) {
+  background:
+    linear-gradient(color-mix(in srgb, var(--text-main) 8%, transparent), color-mix(in srgb, var(--text-main) 8%, transparent)),
+    var(--panel-bg, var(--glass-bg));
+}
+
+.import-lichess-section-games > .import-lichess-game:nth-child(odd):hover {
+  background: var(--hover-bg);
 }
 
 .import-lichess-game .meta-line {

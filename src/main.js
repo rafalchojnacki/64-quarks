@@ -847,20 +847,35 @@ function renderMoveList() {
     const fragment = document.createDocumentFragment();
     // A round is a white move and the black move after it. A comment ends the
     // row it follows, so a black move after a white comment starts a new row.
+    // A black move with its own comment also starts a new row, so the commented
+    // move is on a line of its own.
     let row = null;
     let roundOpen = false;
     let afterRow = [...initialVariations];
     let carried = [];
 
+    // Each move row starts a band. The row's comment and variations join that band,
+    // so a move and everything attached to it share one stripe.
+    let band = null;
+    const emit = (el, startsBand = false) => {
+      if (startsBand || !band) {
+        band = document.createElement('div');
+        band.className = 'move-band';
+        fragment.appendChild(band);
+      }
+      band.appendChild(el);
+    };
+    const bandTarget = { appendChild: (el) => emit(el) };
+
     const appendVariationGroups = (variations) => {
       variations.forEach((variation) => {
-        appendVariation(fragment, variation);
+        appendVariation(bandTarget, variation);
       });
     };
 
     const closeRow = () => {
       if (!row) return;
-      fragment.appendChild(row.el);
+      emit(row.el, true);
       row = null;
     };
 
@@ -879,7 +894,9 @@ function renderMoveList() {
         flushRound();
         row = createLine();
         roundOpen = true;
-      } else if (!row) {
+      } else if (!row || node.comment) {
+        // Here the open row holds the white move, so closing it leaves that move alone.
+        closeRow();
         row = createLine();
       }
 
@@ -895,7 +912,7 @@ function renderMoveList() {
 
       if (node.comment) {
         closeRow();
-        fragment.appendChild(createCommentRow(node));
+        emit(createCommentRow(node));
       }
 
       node = mainChildOf(node);
