@@ -952,14 +952,14 @@ main {
   margin: 0 auto 0 0;
 }
 
-/* Cancel reads as a link, like "Show full notice": no hover change. */
+/* Cancel is dim text, not underlined, with no hover change. */
 .move-context-menu button.move-menu-cancel,
 .move-context-menu button.move-menu-cancel:hover {
   width: auto;
   padding: 4px 6px;
   color: var(--text-dim);
   font-size: 11px;
-  text-decoration: underline;
+  text-decoration: none;
   background: none;
   border: none;
   filter: none;
