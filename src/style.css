@@ -2881,6 +2881,12 @@ main.strips-off .player-strip {
   border-color: color-mix(in srgb, #94c99b 70%, black);
 }
 
+/* Lighter Results bar outline on light themes. */
+:root[data-theme="birch"] .eval-wdl,
+:root[data-theme="paper"] .eval-wdl {
+  border-color: #fff;
+}
+
 /* Bar, then the source slot. */
 .eval-wdl-wrap {
   flex: none;
@@ -2894,19 +2900,23 @@ main.strips-off .player-strip {
   flex: 1;
   min-width: 0;
   display: flex;
-  height: 10px;
+  height: 17px;
   border-radius: 999px;
   overflow: hidden;
   border: 1px solid color-mix(in srgb, var(--text-dim) 45%, transparent);
 }
 
-.eval-wdl span {
-  display: block;
+.eval-wdl > span {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
   height: 100%;
+  overflow: hidden;
 }
 
 .eval-wdl-w {
-  background: #f2f2f2;
+  background: #d6d6d9;
 }
 
 .eval-wdl-d {
@@ -2914,7 +2924,22 @@ main.strips-off .player-strip {
 }
 
 .eval-wdl-b {
-  background: #1c1c20;
+  background: #222227;
+}
+
+/* Win/draw/loss percent drawn inside each segment, dark on light fills and the reverse. */
+.eval-wdl-label {
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1;
+  padding-top: 2px;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  color: #111;
+}
+
+.eval-wdl-b .eval-wdl-label {
+  color: #f2f2f2;
 }
 
 /* Fixed-width slot to the right of each value, always reserved so values do not
@@ -3444,7 +3469,7 @@ main.strips-off .player-strip {
   display: block;
   flex: 1;
   min-width: 0;
-  height: 10px;
+  height: 17px;
   border-radius: 999px;
 }
 

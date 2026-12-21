@@ -47,6 +47,8 @@ const MIB = 1024 * 1024;
 const CACHE_SIZE = 10;
 // Explorer rows shown before the remaining database moves are grouped into "Other moves".
 const EXPLORER_MOVES = 6;
+// Smallest Results share (0-1) whose percent text is drawn inside its bar segment.
+const WDL_LABEL_MIN_SHARE = 0.22;
 
 // Time-range choices of the Database view. `years` is how far back a preset reaches.
 const EXPLORER_RANGE_PRESETS = [
@@ -1236,37 +1238,13 @@ export class EvalPanel {
         text.classList.add('eval-move-clickable');
         text.dataset.pick = uci;
       }
-      // results (wdl) from db counts
-      const mover = sideToMoveOf(this.fen);
-      const white = { win: entry.counts.white / (entry.games || 1), draw: entry.counts.draws / (entry.games || 1), loss: entry.counts.black / (entry.games || 1) };
-      const wdlWhite = white;
-      // build wdl bar
-      const wdlWrap = el('div', 'eval-wdl-wrap');
-      const bar = el('div', 'eval-wdl');
-      bar.setAttribute('role', 'img');
-      const summary = `White ${formatPercent(wdlWhite.win)} · Draw ${formatPercent(wdlWhite.draw)} · Black ${formatPercent(wdlWhite.loss)}`;
-      bar.setAttribute('aria-label', `White win ${formatPercent(wdlWhite.win)}, draw ${formatPercent(wdlWhite.draw)}, black win ${formatPercent(wdlWhite.loss)}`);
-      attachTip(bar, summary.split(' · '));
-      for (const [key, cls] of [['win','eval-wdl-w'],['draw','eval-wdl-d'],['loss','eval-wdl-b']]) {
-        const seg = el('span', cls);
-        seg.style.width = formatPercent(wdlWhite[key]);
-        bar.append(seg);
-      }
-      wdlWrap.append(bar);
-      // play rate circles
-      const circlesWrap = el('div', 'eval-circles-pair');
-      const lineWrap = el('div', 'eval-circles-wrap');
-      const circlesEl = el('span', 'eval-circles');
+      // Results and play rate use the same cells as the Engine Lines view.
+      const dbName = view.source === 'masters' ? 'Masters' : 'Lichess';
+      const resultsEntry = { wdl: databaseWdl(entry.counts, sideToMoveOf(this.fen)), source: view.source, games: entry.games };
+      const wdlWrap = this.buildWdl(this.fen, { moves: [resultsEntry] }, resultsEntry, dbName);
       const prob = entry.games / (total || 1);
-      const count = prob < 0.01 || !topShare ? 0 : Math.min(DOTS, Math.max(1, Math.round((prob / topShare) * DOTS)));
-      const onClass = view.source === 'masters' ? 'eval-dot eval-dot-on eval-dot-master' : 'eval-dot eval-dot-on';
-      const gamesLabel = view.source === 'masters' ? 'master games' : 'peer games';
-      circlesEl.setAttribute('role', 'img');
-      circlesEl.setAttribute('aria-label', `Probability ${count} of ${DOTS}`);
-      attachTip(circlesEl, [prob < 0.01 ? `< 1% of ${gamesLabel}` : `${formatPercent(prob)} of ${gamesLabel}`]);
-      for (let i = 0; i < DOTS; i += 1) circlesEl.append(el('span', i < count ? onClass : 'eval-dot'));
-      lineWrap.append(circlesEl);
-      circlesWrap.append(lineWrap);
+      const circlesWrap = this.buildCircles({ topProbability: topShare }, { probability: prob, games: entry.games }, true, dbName);
+      const circlesPair = el('div', 'eval-circles-pair');
       const games = entry.games;
       const gamesText =
         games > 999999
@@ -1274,8 +1252,7 @@ export class EvalPanel {
           : games > 999
             ? `${Math.round(games / 1000)}k games`
             : `${games} ${games === 1 ? 'game' : 'games'}`;
-      const gamesLine = el('span', 'eval-games-count', gamesText);
-      circlesWrap.append(gamesLine);
+      circlesPair.append(circlesWrap, el('span', 'eval-games-count', gamesText));
 
       const scoreWrap = el('span', 'eval-score-wrap');
       const scoreEntry = view.engineScores?.get(uci);
@@ -1294,7 +1271,7 @@ export class EvalPanel {
       const primary = el('div', 'eval-primary');
       primary.append(moveEl);
       if (showScores) primary.append(scoreWrap);
-      primary.append(wdlWrap, circlesWrap);
+      primary.append(wdlWrap, circlesPair);
       row.append(primary);
       row.append(this.buildContinuationPlaceholder());
       this.body.append(row);
@@ -2258,6 +2235,10 @@ export class EvalPanel {
     ]) {
       const segment = el('span', cls);
       segment.style.width = formatPercent(white[key]);
+      // Percent text only fits in segments wide enough to hold it.
+      if (white[key] >= WDL_LABEL_MIN_SHARE) {
+        segment.append(el('span', 'eval-wdl-label', formatPercent(white[key])));
+      }
       bar.append(segment);
     }
     wrap.append(bar, sourceSlot(entry?.source, databaseName, entry?.games, hasToken));
