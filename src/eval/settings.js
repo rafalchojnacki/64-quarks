@@ -22,8 +22,8 @@ export const PLAY_RATE_VIEWS = [
 
 
 
-// Which WDL is shown in the Results column.
-export const RESULT_VIEWS = [
+// Which WDL is shown in the Chances column.
+export const CHANCES_VIEWS = [
   { value: 'off', label: 'Off' },
   { value: 'engine', label: 'Engine' },
   { value: 'peers', label: 'Peer' },
@@ -31,7 +31,7 @@ export const RESULT_VIEWS = [
 
 // token is an optional Lichess API token. Empty means anonymous access.
 
-export const DEFAULT_SETTINGS = { lines: 3, quality: 'standard', rating: 'auto', playRateView: 'both', resultsView: 'peers', preview: false, token: '', lichessUsername: '', explorerScores: true, lichessRatings: null, showEngineArrows: false, showContinuation: true };
+export const DEFAULT_SETTINGS = { lines: 3, quality: 'standard', rating: 'auto', playRateView: 'both', chancesView: 'peers', preview: false, token: '', lichessUsername: '', explorerScores: true, lichessRatings: null, showEngineArrows: false, showContinuation: true };
 
 const STORAGE_KEY = '64-quarks.eval';
 
@@ -59,14 +59,14 @@ export function normalizeSettings(value) {
   const lines = Number(source.lines);
   const rating = Number(source.rating);
   const playRateView = source.playRateView ?? source.probView;
-  const resultsView = source.resultsView;
+  const chancesView = source.chancesView ?? source.resultsView;
   const lichessRatings = source.lichessRatings;
   return {
     lines: LINE_COUNTS.includes(lines) ? lines : DEFAULT_SETTINGS.lines,
     quality: Object.hasOwn(QUALITY_LEVELS, source.quality) ? source.quality : DEFAULT_SETTINGS.quality,
     rating: source.rating === 'auto' || RATINGS.includes(rating) ? source.rating : DEFAULT_SETTINGS.rating,
     playRateView: PLAY_RATE_VIEWS.some((view) => view.value === playRateView) ? playRateView : DEFAULT_SETTINGS.playRateView,
-    resultsView: RESULT_VIEWS.some((view) => view.value === resultsView) ? resultsView : DEFAULT_SETTINGS.resultsView,
+    chancesView: CHANCES_VIEWS.some((view) => view.value === chancesView) ? chancesView : DEFAULT_SETTINGS.chancesView,
     preview: source.preview === true,
     token: typeof source.token === 'string' ? source.token.trim() : DEFAULT_SETTINGS.token,
     lichessUsername: typeof source.lichessUsername === 'string' ? source.lichessUsername.trim() : DEFAULT_SETTINGS.lichessUsername,

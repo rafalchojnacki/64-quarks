@@ -1,4 +1,4 @@
-// Lichess opening explorer, used for the Peer results and Masters columns.
+// Lichess opening explorer, used for the Peer chances and Masters columns.
 // https://lichess.org/api#tag/Opening-Explorer
 
 const LICHESS_URL = 'https://explorer.lichess.org/lichess';

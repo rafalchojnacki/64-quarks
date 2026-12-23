@@ -21,7 +21,7 @@ move tree, and see engine lines with human-likelihood data.
 Stockfish is bundled with the app. The human-move models run locally in the
 browser and are loaded when evaluation needs them.
 
-- **Maia3-23M** estimates Peer results and move probabilities. It is conditioned
+- **Maia3-23M** estimates Peer chances and move probabilities. It is conditioned
   on a Lichess player rating and does not use the game's time control.
 - **DSC-23M-FEN** estimates move probabilities for the Masters column when the
   Lichess Masters database has too few games for a move. It is master-focused:

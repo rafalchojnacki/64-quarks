@@ -3017,7 +3017,7 @@ main.strips-off .player-strip {
   border-color: color-mix(in srgb, #94c99b 70%, black);
 }
 
-/* Lighter Results bar outline on light themes. */
+/* Lighter Chances bar outline on light themes. */
 :root[data-theme="birch"] .eval-wdl,
 :root[data-theme="paper"] .eval-wdl {
   border-color: #fff;

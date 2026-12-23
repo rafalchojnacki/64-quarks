@@ -31,7 +31,7 @@ import {
   LINE_COUNTS,
   PLAY_RATE_VIEWS,
   QUALITY_LEVELS,
-  RESULT_VIEWS,
+  CHANCES_VIEWS,
   RATINGS,
   loadSettings,
   normalizeSettings,
@@ -47,7 +47,7 @@ const MIB = 1024 * 1024;
 const CACHE_SIZE = 10;
 // Explorer rows shown before the remaining database moves are grouped into "Other moves".
 const EXPLORER_MOVES = 6;
-// Smallest Results share (0-1) whose percent text is drawn inside its bar segment.
+// Smallest Chances share (0-1) whose percent text is drawn inside its bar segment.
 const WDL_LABEL_MIN_SHARE = 0.22;
 
 // Time-range choices of the Database view. `years` is how far back a preset reaches.
@@ -76,7 +76,7 @@ const INITIAL_POSITION = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq -';
 const MSG_DOWNLOAD_FAILED = 'Evaluation model download failed. Check your connection and try again.';
 const MSG_ENGINE_FAILED = 'Engine analysis is unavailable right now. Try again in a moment.';
 const MSG_MOVE_PROBABILITY_FAILED = 'Move probability estimates are unavailable right now. Check your connection and try again.';
-const MSG_RESULT_RATES_FAILED = 'Predicted win/draw/loss rates are unavailable right now. Check your connection and try again.';
+const MSG_CHANCES_FAILED = 'Predicted win/draw/loss rates are unavailable right now. Check your connection and try again.';
 const MSG_PEER_STATS_FAILED = 'Peer game statistics are unavailable right now. Check your connection and try again.';
 const MSG_EXPLORER_FAILED = 'The opening explorer is unavailable right now. Check your connection and try again.';
 
@@ -111,7 +111,7 @@ function columnHeader() {
   );
   const [, score, wdl, circles] = header.children;
   score.append(label('Score'));
-  wdl.append(label('Peer results'));
+  wdl.append(label('Peer chances'));
   circles.append(label('Play rate'));
   return header;
 }
@@ -150,7 +150,7 @@ function updateMaiaProgress(wrap, status) {
   }
 }
 
-// Peer results from a database move's counts, in the mover's point of view
+// Peer chances from a database move's counts, in the mover's point of view
 // (buildWdl converts it to White's). Null when the move has no games.
 function databaseWdl(counts, mover) {
   if (!counts) return null;
@@ -442,10 +442,10 @@ export class EvalPanel {
       PLAY_RATE_VIEWS.map((view) => ({ value: view.value, label: view.label })),
       (value) => this.updateSettings({ playRateView: value }),
     );
-    this.resultsViewGroup = segmentedGroup(
-      doc.getElementById('eval-results-view'),
-      RESULT_VIEWS.map((view) => ({ value: view.value, label: view.label })),
-      (value) => this.updateSettings({ resultsView: value }),
+    this.chancesViewGroup = segmentedGroup(
+      doc.getElementById('eval-chances-view'),
+      CHANCES_VIEWS.map((view) => ({ value: view.value, label: view.label })),
+      (value) => this.updateSettings({ chancesView: value }),
     );
     const ratingOptions = ['auto', ...RATINGS];
     this.ratingItems = ratingOptions.map((rating) => {
@@ -689,7 +689,7 @@ export class EvalPanel {
 
   // The peer data depends on the game's speed, so the speed is part of the key.
   cacheKey(fen) {
-    return `${this.settings.resultsView}|${fen}`;
+    return `${this.settings.chancesView}|${fen}`;
   }
 
   // Keeps the most recent finished evaluations (CACHE_SIZE of them), oldest first.
@@ -800,7 +800,7 @@ export class EvalPanel {
     this.linesGroup.setValue(this.settings.lines);
     this.qualityGroup.setValue(this.settings.quality);
     this.playRateViewGroup.setValue(this.settings.playRateView);
-    this.resultsViewGroup.setValue(this.settings.resultsView);
+    this.chancesViewGroup.setValue(this.settings.chancesView);
     this.previewInput.checked = this.settings.preview;
     if (this.continuationInput) {
       this.continuationInput.checked = this.settings.showContinuation;
@@ -1181,7 +1181,7 @@ export class EvalPanel {
       spans.push(el('span', 'eval-col eval-col-wdl'), el('span', 'eval-col eval-col-circles'));
       header.append(...spans);
       if (showScores) header.querySelector('.eval-col-score').append(label('Score'));
-      header.querySelector('.eval-col-wdl').append(label('Results'));
+      header.querySelector('.eval-col-wdl').append(label('Chances'));
       header.querySelector('.eval-col-circles').append(label('Play rate'));
       this.body.append(header);
 
@@ -1224,7 +1224,7 @@ export class EvalPanel {
     spans.push(el('span', 'eval-col eval-col-wdl'), el('span', 'eval-col eval-col-circles'));
     header.append(...spans);
     if (showScores) header.querySelector('.eval-col-score').append(label('Score'));
-    header.querySelector('.eval-col-wdl').append(label('Results'));
+    header.querySelector('.eval-col-wdl').append(label('Chances'));
     header.querySelector('.eval-col-circles').append(label('Play rate'));
     this.body.append(header);
 
@@ -1253,10 +1253,10 @@ export class EvalPanel {
         text.classList.add('eval-move-clickable');
         text.dataset.pick = uci;
       }
-      // Results and play rate use the same cells as the Engine Lines view.
+      // Chances and play rate use the same cells as the Engine Lines view.
       const dbName = view.source === 'masters' ? 'Masters' : 'Lichess';
-      const resultsEntry = { wdl: databaseWdl(entry.counts, sideToMoveOf(this.fen)), source: view.source, games: entry.games };
-      const wdlWrap = this.buildWdl(this.fen, { moves: [resultsEntry] }, resultsEntry, dbName);
+      const chancesEntry = { wdl: databaseWdl(entry.counts, sideToMoveOf(this.fen)), source: view.source, games: entry.games };
+      const wdlWrap = this.buildWdl(this.fen, { moves: [chancesEntry] }, chancesEntry, dbName);
       const prob = entry.games / (total || 1);
       const circlesWrap = this.buildCircles({ topProbability: topShare }, { probability: prob, games: entry.games }, true, dbName);
       const circlesPair = el('div', 'eval-circles-pair');
@@ -1395,13 +1395,13 @@ export class EvalPanel {
     const lineUcis = result.lines.map((line) => line.pv[0]);
     const peer = fetched.peer;
     const masters = fetched.masters;
-    const resultsView = this.settings.resultsView;
+    const chancesView = this.settings.chancesView;
     const playRateView = this.settings.playRateView;
     const needMasters = !masters || lineUcis.some((uci) => !uci || gamesOf(masters.moves.get(uci)) === 0);
     const needPeerDbMissing = !peer || lineUcis.some((uci) => !uci || gamesOf(peer.moves.get(uci)) === 0);
     let needPeerWdl = needPeerDbMissing;
-    // Masters results fall back to Maia WDL when the masters DB is missing a move.
-    if (resultsView === 'masters' && needMasters) needPeerWdl = true;
+    // Masters chances fall back to Maia WDL when the masters DB is missing a move.
+    if (chancesView === 'masters' && needMasters) needPeerWdl = true;
     const needPeerProb = (playRateView === 'peers' || playRateView === 'both') && needPeerDbMissing;
     const needMastersProb = false;
     const needDscProb = (playRateView === 'masters' || playRateView === 'both') && needMasters;
@@ -1539,11 +1539,11 @@ export class EvalPanel {
 
     const failures = [];
     if (dscError) failures.push(userFacingError(dscDownloadFailed ? MSG_DOWNLOAD_FAILED : MSG_MOVE_PROBABILITY_FAILED, dscError));
-    if (maiaError) failures.push(userFacingError(maiaDownloadFailed ? MSG_DOWNLOAD_FAILED : MSG_RESULT_RATES_FAILED, maiaError));
+    if (maiaError) failures.push(userFacingError(maiaDownloadFailed ? MSG_DOWNLOAD_FAILED : MSG_CHANCES_FAILED, maiaError));
     const messages = [...new Set([...notes, ...failures])];
     const scored = columnValues({ fen, lines: result.lines, peer: fetched.peer, masters: fetched.masters, maia, dsc });
     this.view = { state: 'done', fen, lines: result.lines, scored, message: messages.join(' '), errors: [...messages] };
-    // Results with a failed source are not cached, so the next visit retries them.
+    // Chances with a failed source are not cached, so the next visit retries them.
     if (!messages.length) this.remember(key, result.lines, scored);
     this.render();
   }
@@ -1556,7 +1556,7 @@ export class EvalPanel {
         state: 'done',
         fen,
         score: null,
-        peerResult: null,
+        peerChances: null,
         opening: null,
         pawnStructure: null,
         material: materialSummary(fen || ''),
@@ -1566,7 +1566,7 @@ export class EvalPanel {
       return;
     }
 
-    const key = `summary|${this.settings.resultsView}|${fen}`;
+    const key = `summary|${this.settings.chancesView}|${fen}`;
     const cached = this.summaryCache.get(key);
     if (cached) {
       this.engine?.cancel();
@@ -1581,7 +1581,7 @@ export class EvalPanel {
       state: 'loading',
       fen,
       score: null,
-      peerResult: null,
+      peerChances: null,
       opening: null,
       pawnStructure: null,
       material: materialSummary(fen),
@@ -1634,11 +1634,11 @@ export class EvalPanel {
       errors.push(userFacingError(MSG_ENGINE_FAILED, error));
     }
 
-    let peerResult = null;
+    let peerChances = null;
     let peerStats = null;
-    if (this.settings.resultsView === 'engine') {
-      if (engineWdl) peerResult = { source: 'engine', wdl: engineWdl };
-    } else if (this.settings.resultsView === 'peers') {
+    if (this.settings.chancesView === 'engine') {
+      if (engineWdl) peerChances = { source: 'engine', wdl: engineWdl };
+    } else if (this.settings.chancesView === 'peers') {
       const token = this.settings.token;
       if (token) {
         try {
@@ -1679,10 +1679,10 @@ export class EvalPanel {
       if (!errors.includes(MSG_DOWNLOAD_FAILED)) {
         try {
           const wdl = await predictPositionWdl({ fen, rating: this.maiaRating() });
-          if (wdl) peerResult = { source: 'maia', wdl };
+          if (wdl) peerChances = { source: 'maia', wdl };
         } catch (error) {
           if (runId !== this.runId) return;
-          errors.push(userFacingError(MSG_RESULT_RATES_FAILED, error));
+          errors.push(userFacingError(MSG_CHANCES_FAILED, error));
         }
       }
     }
@@ -1700,7 +1700,7 @@ export class EvalPanel {
       state: 'done',
       fen,
       score,
-      peerResult,
+      peerChances,
       peerStats,
       opening,
       pawnStructure,
@@ -1767,13 +1767,13 @@ export class EvalPanel {
     const header = el('div', 'eval-columns');
     header.setAttribute('aria-hidden', 'true');
     const label = (text) => el('span', 'eval-col-label', text);
-    const resultsView = this.settings.resultsView;
+    const chancesView = this.settings.chancesView;
     const playRateView = this.settings.playRateView;
     const spans = [
       el('span', 'eval-col eval-col-move'),
       el('span', 'eval-col eval-col-score'),
     ];
-    if (resultsView !== 'off') spans.push(el('span', 'eval-col eval-col-wdl'));
+    if (chancesView !== 'off') spans.push(el('span', 'eval-col eval-col-wdl'));
     if (playRateView !== 'off') spans.push(el('span', 'eval-col eval-col-circles'));
     header.append(...spans);
     const score = header.children[1];
@@ -1781,10 +1781,10 @@ export class EvalPanel {
     scoreHeaderWrap.append(label('Score'));
     scoreHeaderWrap.append(el('span', 'eval-source-slot'));
     score.append(scoreHeaderWrap);
-    if (resultsView !== 'off') {
+    if (chancesView !== 'off') {
       const wdl = header.querySelector('.eval-col-wdl');
       const labelText =
-        resultsView === 'peers' ? 'Peer results' : resultsView === 'masters' ? 'Masters results' : 'Engine results';
+        chancesView === 'peers' ? 'Peer chances' : chancesView === 'masters' ? 'Masters chances' : 'Engine chances';
       wdl.append(label(labelText));
     }
     if (playRateView !== 'off') {
@@ -1819,9 +1819,9 @@ export class EvalPanel {
     scoreWrap.append(el('span', 'eval-source-slot'));
     scoreCol.append(scoreWrap);
     header.append(el('span', 'eval-col eval-col-move'), scoreCol);
-    if (this.settings.resultsView !== 'off') {
+    if (this.settings.chancesView !== 'off') {
       const wdlCol = el('span', 'eval-col eval-col-wdl');
-      wdlCol.append(el('span', 'eval-col-label', 'Peer result'));
+      wdlCol.append(el('span', 'eval-col-label', 'Peer chances'));
       header.append(wdlCol);
     }
     card.append(header);
@@ -1840,13 +1840,13 @@ export class EvalPanel {
     }
     primary.append(scoreWrapCell);
 
-    if (this.settings.resultsView !== 'off') {
+    if (this.settings.chancesView !== 'off') {
       if (loading) {
         primary.append(placeholderWdl());
-      } else if (view.peerResult?.wdl) {
-        const entry = { wdl: view.peerResult.wdl, source: view.peerResult.source, games: view.peerResult.games ?? null };
+      } else if (view.peerChances?.wdl) {
+        const entry = { wdl: view.peerChances.wdl, source: view.peerChances.source, games: view.peerChances.games ?? null };
         const column = { moves: [entry] };
-        const dbName = view.peerResult.source === 'masters' ? 'Masters' : 'Lichess';
+        const dbName = view.peerChances.source === 'masters' ? 'Masters' : 'Lichess';
         primary.append(this.buildWdl(view.fen, column, entry, dbName));
       } else {
         const emptyWrap = el('div', 'eval-wdl-wrap');
@@ -1857,7 +1857,7 @@ export class EvalPanel {
     row.append(primary);
     card.append(row);
 
-    // Keep placeholders only in the table (the score/peer-result row above);
+    // Keep placeholders only in the table (the score/peer-chances row above);
     // the opening name and peer stats appear once the data is available.
     // The starting position shows no summary lines.
     const isInitial = view.fen.split(' ').slice(0, 4).join(' ') === INITIAL_POSITION;
@@ -2019,7 +2019,7 @@ export class EvalPanel {
         return wrap;
       })(),
     ];
-    if (this.settings.resultsView !== 'off') items.push(placeholderWdl());
+    if (this.settings.chancesView !== 'off') items.push(placeholderWdl());
     if (this.settings.playRateView !== 'off') items.push(this.placeholderCirclesPair());
     primary.append(...items);
     row.append(primary);
@@ -2058,22 +2058,22 @@ export class EvalPanel {
     scoreWrap.append(scoreSourceSlot(line.scoreSource || 'engine'));
     primary.append(scoreWrap);
 
-    const resultsView = this.settings.resultsView;
+    const chancesView = this.settings.chancesView;
     const playRateView = this.settings.playRateView;
-    if (resultsView !== 'off') {
+    if (chancesView !== 'off') {
       if (complete) {
         let column = scored.peer;
         let entry = scored.peer.moves[index];
         let dbName = 'Lichess';
-        if (resultsView === 'peers') {
+        if (chancesView === 'peers') {
           column = scored.peer;
           entry = scored.peer.moves[index];
           dbName = 'Lichess';
-        } else if (resultsView === 'masters') {
+        } else if (chancesView === 'masters') {
           column = scored.mastersWdl;
           entry = scored.mastersWdl.moves[index];
           dbName = 'Masters';
-        } else if (resultsView === 'engine') {
+        } else if (chancesView === 'engine') {
           column = scored.engine;
           entry = scored.engine.moves[index];
           dbName = 'Engine';
@@ -2238,7 +2238,7 @@ export class EvalPanel {
     return wrap;
   }
 
-  // column is the results column value ({ source, moves }); entry is this line's value.
+  // column is the chances column value ({ source, moves }); entry is this line's value.
   buildWdl(fen, column, entry, databaseName = 'Lichess') {
     const wrap = el('div', 'eval-wdl-wrap');
     const hasToken = Boolean(this.settings.token);
