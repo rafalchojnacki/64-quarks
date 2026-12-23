@@ -71,6 +71,20 @@ const INITIAL_POSITION = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq -';
 // Progress bar for the Maia model download (see loadMaia in maia.js). Shown only
 // during the download phase: a determinate fill when the total size is known,
 // and an indeterminate sweep otherwise.
+// User-facing failure sentences name the feature that is unavailable, never the
+// underlying engine, model or endpoint. The technical detail goes to the console.
+const MSG_DOWNLOAD_FAILED = 'Evaluation model download failed. Check your connection and try again.';
+const MSG_ENGINE_FAILED = 'Engine analysis is unavailable right now. Try again in a moment.';
+const MSG_MOVE_PROBABILITY_FAILED = 'Move probability estimates are unavailable right now. Check your connection and try again.';
+const MSG_RESULT_RATES_FAILED = 'Predicted win/draw/loss rates are unavailable right now. Check your connection and try again.';
+const MSG_PEER_STATS_FAILED = 'Peer game statistics are unavailable right now. Check your connection and try again.';
+const MSG_EXPLORER_FAILED = 'The opening explorer is unavailable right now. Check your connection and try again.';
+
+function userFacingError(userMessage, error) {
+  console.warn(userMessage, error);
+  return userMessage;
+}
+
 function maiaProgressElement(status) {
   const wrap = el('div', 'eval-progress');
   wrap.setAttribute('role', 'progressbar');
@@ -872,7 +886,8 @@ export class EvalPanel {
       else if (!cachedScores) this.scoreExplorer(runId, scoreKey, ucis);
     } catch (error) {
       if (runId !== this.runId) return;
-      this.explorerView = { state: 'error', fen: this.fen, moves: [], total: 0, source: this.explorerSource, message: error.message, errors: [error.message] };
+      const message = userFacingError(MSG_EXPLORER_FAILED, error);
+      this.explorerView = { state: 'error', fen: this.fen, moves: [], total: 0, source: this.explorerSource, message, errors: [message] };
     }
     this.render();
     this.autoRefineExplorer();
@@ -1324,7 +1339,8 @@ export class EvalPanel {
       await this.engine.ready;
     } catch (error) {
       if (runId !== this.runId) return;
-      this.view = { state: 'error', fen, message: `Engine failed: ${error.message}`, errors: [`Engine failed: ${error.message}`] };
+      const message = userFacingError(MSG_ENGINE_FAILED, error);
+      this.view = { state: 'error', fen, message, errors: [message] };
       this.render();
       return;
     }
@@ -1350,7 +1366,8 @@ export class EvalPanel {
     }
     if (runId !== this.runId) return;
     if (result.error) {
-      this.view = { state: 'error', fen, message: `Engine failed: ${result.error.message}`, errors: [`Engine failed: ${result.error.message}`] };
+      const message = userFacingError(MSG_ENGINE_FAILED, result.error);
+      this.view = { state: 'error', fen, message, errors: [message] };
       this.render();
       return;
     }
@@ -1391,8 +1408,10 @@ export class EvalPanel {
 
     let maia = null;
     let maiaError = null;
+    let maiaDownloadFailed = false;
     let dsc = null;
     let dscError = null;
+    let dscDownloadFailed = false;
     const needMaia = needPeerWdl || needPeerProb;
     if (needMaia || needDscProb) {
       const contentLength = async (url) => {
@@ -1455,6 +1474,7 @@ export class EvalPanel {
             }
           } catch (error) {
             maiaError = error;
+            maiaDownloadFailed = true;
           }
         })());
       }
@@ -1480,6 +1500,7 @@ export class EvalPanel {
             }
           } catch (error) {
             dscError = error;
+            dscDownloadFailed = true;
           }
         })());
       }
@@ -1516,9 +1537,10 @@ export class EvalPanel {
       }
     }
 
-    const messages = [...notes];
-    if (dscError) messages.push(`DSC failed: ${dscError.message}`);
-    if (maiaError) messages.push(`Maia3 failed: ${maiaError.message}`);
+    const failures = [];
+    if (dscError) failures.push(userFacingError(dscDownloadFailed ? MSG_DOWNLOAD_FAILED : MSG_MOVE_PROBABILITY_FAILED, dscError));
+    if (maiaError) failures.push(userFacingError(maiaDownloadFailed ? MSG_DOWNLOAD_FAILED : MSG_RESULT_RATES_FAILED, maiaError));
+    const messages = [...new Set([...notes, ...failures])];
     const scored = columnValues({ fen, lines: result.lines, peer: fetched.peer, masters: fetched.masters, maia, dsc });
     this.view = { state: 'done', fen, lines: result.lines, scored, message: messages.join(' '), errors: [...messages] };
     // Results with a failed source are not cached, so the next visit retries them.
@@ -1577,12 +1599,8 @@ export class EvalPanel {
       await this.engine.ready;
     } catch (error) {
       if (runId !== this.runId) return;
-      this.view = {
-        state: 'error',
-        fen,
-        message: `Engine failed: ${error.message}`,
-        errors: [`Engine failed: ${error.message}`],
-      };
+      const message = userFacingError(MSG_ENGINE_FAILED, error);
+      this.view = { state: 'error', fen, message, errors: [message] };
       this.render();
       return;
     }
@@ -1613,7 +1631,7 @@ export class EvalPanel {
       }
     } catch (error) {
       if (runId !== this.runId) return;
-      errors.push(`Engine failed: ${error.message}`);
+      errors.push(userFacingError(MSG_ENGINE_FAILED, error));
     }
 
     let peerResult = null;
@@ -1649,16 +1667,23 @@ export class EvalPanel {
           }
         } catch (error) {
           if (runId !== this.runId) return;
-          errors.push(error.message);
+          errors.push(userFacingError(MSG_PEER_STATS_FAILED, error));
         }
       }
       try {
         await loadMaia();
-        const wdl = await predictPositionWdl({ fen, rating: this.maiaRating() });
-        if (wdl) peerResult = { source: 'maia', wdl };
       } catch (error) {
         if (runId !== this.runId) return;
-        errors.push(`Maia3 failed: ${error.message}`);
+        errors.push(userFacingError(MSG_DOWNLOAD_FAILED, error));
+      }
+      if (!errors.includes(MSG_DOWNLOAD_FAILED)) {
+        try {
+          const wdl = await predictPositionWdl({ fen, rating: this.maiaRating() });
+          if (wdl) peerResult = { source: 'maia', wdl };
+        } catch (error) {
+          if (runId !== this.runId) return;
+          errors.push(userFacingError(MSG_RESULT_RATES_FAILED, error));
+        }
       }
     }
 

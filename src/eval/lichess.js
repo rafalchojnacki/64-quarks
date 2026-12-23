@@ -103,7 +103,7 @@ async function getExplorer(url, token, requireToken = true) {
     if (response.status === 401 || response.status === 403) {
       throw new LichessError('Lichess rejected the API token');
     }
-    if (!response.ok) throw new LichessError(`HTTP ${response.status}`);
+    if (!response.ok) throw new LichessError('Lichess is not responding right now, try again later');
 
     const data = normalize(await response.json());
     if (cache.size >= CACHE_LIMIT) cache.delete(cache.keys().next().value);
@@ -131,7 +131,7 @@ export function validateLichessToken(token) {
       throw new LichessError('Lichess rejected this token');
     }
     if (response.status === 429) throw new LichessError('rate limited, try again later');
-    if (!response.ok) throw new LichessError(`Lichess returned HTTP ${response.status}`);
+    if (!response.ok) throw new LichessError('Lichess is not responding right now, try again later');
     return true;
   });
 }
@@ -150,7 +150,7 @@ export function fetchLichessAccount(token) {
       throw new LichessError('Lichess rejected this token');
     }
     if (response.status === 429) throw new LichessError('rate limited, try again later');
-    if (!response.ok) throw new LichessError(`Lichess returned HTTP ${response.status}`);
+    if (!response.ok) throw new LichessError('Lichess is not responding right now, try again later');
     const data = await response.json();
     if (!data || !data.username) throw new LichessError('Lichess did not return a username');
     return data.username;
@@ -178,7 +178,7 @@ export function fetchLichessGames(username, token, max = 10) {
       throw new LichessError('Lichess rejected the API token');
     }
     if (response.status === 429) throw new LichessError('rate limited, try again later');
-    if (!response.ok) throw new LichessError(`Lichess returned HTTP ${response.status}`);
+    if (!response.ok) throw new LichessError('Lichess is not responding right now, try again later');
     const text = await response.text();
     return text
       .trim()
@@ -209,7 +209,7 @@ export function fetchLichessRatings(token) {
       throw new LichessError('Lichess rejected this token');
     }
     if (response.status === 429) throw new LichessError('rate limited, try again later');
-    if (!response.ok) throw new LichessError(`Lichess returned HTTP ${response.status}`);
+    if (!response.ok) throw new LichessError('Lichess is not responding right now, try again later');
     const data = await response.json();
     const perfs = data?.perfs || {};
     const get = (key) => (perfs[key] && typeof perfs[key].rating === 'number' ? perfs[key].rating : null);
@@ -272,7 +272,7 @@ export function fetchTablebase(input) {
       cooldownUntil = Date.now() + RATE_LIMIT_COOLDOWN_MS;
       throw new LichessError('rate limited, try again later');
     }
-    if (!response.ok) throw new LichessError(`HTTP ${response.status}`);
+    if (!response.ok) throw new LichessError('Lichess is not responding right now, try again later');
     const data = await response.json();
     if (tablebaseCache.size >= CACHE_LIMIT) tablebaseCache.delete(tablebaseCache.keys().next().value);
     tablebaseCache.set(fen, data);
