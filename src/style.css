@@ -3036,8 +3036,7 @@ main.strips-off .player-strip {
   flex: 1;
   min-width: 0;
   display: flex;
-  height: 17px;
-  border-radius: 999px;
+  height: 16px;
   overflow: hidden;
   border: 1px solid color-mix(in srgb, var(--text-dim) 45%, transparent);
 }
@@ -3063,12 +3062,17 @@ main.strips-off .player-strip {
   background: #222227;
 }
 
-/* Win/draw/loss percent drawn inside each segment, dark on light fills and the reverse. */
+/* Win/draw/loss percent drawn inside each segment, dark on light fills and the reverse.
+   Placed at a whole-pixel offset (3px in the 14px inside of the bar). Measured
+   rendered digits, which sit 3px from the top and 3px from the bottom. A fractional
+   offset would land on a half pixel that macOS and other displays round differently. */
 .eval-wdl-label {
   font-size: 10px;
   font-weight: 600;
-  line-height: 1;
-  padding-top: 2px;
+  line-height: 10px;
+  height: 10px;
+  align-self: flex-start;
+  margin-top: 3px;
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
   color: #111;
@@ -3605,8 +3609,8 @@ main.strips-off .player-strip {
   display: block;
   flex: 1;
   min-width: 0;
-  height: 17px;
-  border-radius: 999px;
+  height: 16px;
+  border-radius: 0;
 }
 
 .eval-skeleton-opening {
