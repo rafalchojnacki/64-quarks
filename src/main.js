@@ -2075,9 +2075,9 @@ if (clearMovesBtn) {
     closeMoreMenu();
     if (moveTree.children.length === 0 && currentFen === START_FEN) return;
     openConfirmDialog({
-      title: 'Clear all moves?',
+      title: 'Reset board?',
       message: 'Deletes all moves and resets the board to the starting position. This cannot be undone.',
-      label: 'Clear',
+      label: 'Reset',
       onConfirm: resetGame,
     });
   });

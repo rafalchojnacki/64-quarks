@@ -523,7 +523,8 @@ main {
   transition: transform 0.15s ease;
 }
 
-/* Open state: the button shows a highlighted background and the caret points up. */
+/* Closed: a plain text button. Open: the button takes the panel's glass surface and
+   border and becomes the top of one continuous dropdown (see .more-menu). */
 .side-actions #more-btn {
   padding-right: 10px;
   border: 1px solid transparent;
@@ -536,24 +537,33 @@ main {
 }
 
 .side-actions #more-btn[aria-expanded="true"] {
-  background: var(--hover-bg);
+  position: relative;
+  z-index: 31;
+  background: var(--glass-bg-strong);
   border-color: var(--glass-border);
+  border-bottom-color: transparent;
+  border-radius: 12px 12px 0 0;
+  -webkit-backdrop-filter: blur(20px) saturate(150%);
+  backdrop-filter: blur(20px) saturate(150%);
 }
 
 .side-actions #more-btn[aria-expanded="true"] .more-caret {
   transform: rotate(180deg);
 }
 
+/* The panel hangs directly from the open button: same surface, border and blur,
+   with the seam at the button's bottom edge, so the two form one dropdown. */
 .more-menu {
   position: absolute;
-  top: calc(100% + 8px);
+  top: 100%;
   left: 0;
   z-index: 30;
   min-width: 190px;
   padding: 6px;
   background: var(--glass-bg-strong);
   border: 1px solid var(--glass-border);
-  border-radius: 12px;
+  border-top: none;
+  border-radius: 0 0 12px 12px;
   -webkit-backdrop-filter: blur(20px) saturate(150%);
   backdrop-filter: blur(20px) saturate(150%);
   box-shadow:
