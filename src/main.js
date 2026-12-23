@@ -1,11 +1,11 @@
 import { parsePgn } from 'chessops/pgn';
 import { Chessground } from '@lichess-org/chessground';
 import {
-  captureOfMove,
   fenOf,
   isCheck as positionInCheck,
   isGameOver as isGameOverPosition,
   legalMoves,
+  piecesOf,
   playLegal,
   playSan,
   playUci,
@@ -539,22 +539,26 @@ const playerStrips = {
 };
 const mainEl = document.querySelector('main');
 
-// Pieces captured by each side along the path from the root to `node`, so the
-// strips follow the variation being viewed. Keys are the capturing side.
-function capturesOnPath(node) {
-  const captures = { w: [], b: [] };
-  let child = node;
-  let parent = parentOf(child);
-  while (parent) {
-    const capture = captureOfMove(parent.fen, child.from, child.to);
-    if (capture) captures[child.color].push(capture);
-    child = parent;
-    parent = parentOf(child);
+// Per side, the piece types it has more of on the board than its opponent, as
+// { type: count }. Counted from the position, so promotions, en passant and
+// captures on any path are reflected without special cases. Keys are colours.
+function surplusOf(fen) {
+  const pos = positionFromFen(fen);
+  const totals = { w: {}, b: {} };
+  for (const { color, type } of pos ? piecesOf(pos) : []) {
+    totals[color][type] = (totals[color][type] || 0) + 1;
   }
-  return captures;
+  const surplus = { w: {}, b: {} };
+  for (const type of CAPTURE_ORDER) {
+    const diff = (totals.w[type] || 0) - (totals.b[type] || 0);
+    if (diff > 0) surplus.w[type] = diff;
+    else if (diff < 0) surplus.b[type] = -diff;
+  }
+  return surplus;
 }
 
-const materialOf = (pieces) => pieces.reduce((sum, piece) => sum + PIECE_VALUES[piece.type], 0);
+const materialOf = (counts) =>
+  Object.entries(counts).reduce((sum, [type, count]) => sum + PIECE_VALUES[type] * count, 0);
 
 // Remaining time of `side`: the clock recorded after its most recent move on the path.
 function clockOnPath(node, side) {
@@ -564,18 +568,18 @@ function clockOnPath(node, side) {
   return null;
 }
 
-function renderPlayerStrip(strip, side, node, captures, turn) {
+function renderPlayerStrip(strip, side, node, surplus, turn) {
   const opponent = side === 'w' ? 'b' : 'w';
-  const pieces = [...captures[side]].sort(
-    (a, b) => CAPTURE_ORDER.indexOf(a.type) - CAPTURE_ORDER.indexOf(b.type),
-  );
-  const diff = materialOf(captures[side]) - materialOf(captures[opponent]);
-  const items = pieces.map((piece) => {
-    const icon = document.createElement('span');
-    icon.className = 'strip-piece';
-    icon.style.backgroundImage = `var(--piece-${piece.color}${piece.type.toUpperCase()})`;
-    return icon;
-  });
+  const items = [];
+  for (const type of CAPTURE_ORDER) {
+    for (let i = 0; i < (surplus[side][type] || 0); i += 1) {
+      const icon = document.createElement('span');
+      icon.className = 'strip-piece';
+      icon.style.backgroundImage = `var(--piece-${side}${type.toUpperCase()})`;
+      items.push(icon);
+    }
+  }
+  const diff = materialOf(surplus[side]) - materialOf(surplus[opponent]);
   if (diff > 0) {
     const badge = document.createElement('span');
     badge.className = 'strip-diff';
@@ -595,11 +599,11 @@ function renderPlayerStrips(turn, ori) {
   mainEl?.classList.toggle('strips-off', !showStrips);
   if (!showStrips) return;
   const node = currentNode();
-  const captures = capturesOnPath(node);
+  const surplus = surplusOf(node.fen);
   const bottomSide = ori === 'white' ? 'w' : 'b';
   const topSide = bottomSide === 'w' ? 'b' : 'w';
-  renderPlayerStrip(playerStrips.top, topSide, node, captures, turn);
-  renderPlayerStrip(playerStrips.bottom, bottomSide, node, captures, turn);
+  renderPlayerStrip(playerStrips.top, topSide, node, surplus, turn);
+  renderPlayerStrip(playerStrips.bottom, bottomSide, node, surplus, turn);
 }
 
 function refresh() {

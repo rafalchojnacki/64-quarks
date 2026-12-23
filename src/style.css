@@ -1853,8 +1853,8 @@ main {
     0 28px 60px -28px rgba(0, 0, 0, 0.85);
 }
 
-/* Strip above and below the board: captured pieces with the material
-   difference on the left, the remaining time on the right. */
+/* Strip above and below the board: the pieces a side is up on, with the
+   material difference on the left, the remaining time on the right. */
 .player-strip {
   display: flex;
   align-items: center;
