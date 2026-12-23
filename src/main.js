@@ -56,8 +56,10 @@ const MOVE_GLYPH_IDS = MOVE_GLYPHS.map((glyph) => glyph.id);
 const POSITION_GLYPH_IDS = POSITION_GLYPHS.map((glyph) => glyph.id);
 
 const importBtn = document.getElementById('import-btn');
-const clearBtn = document.getElementById('clear-btn');
-const clearMovesBtn = document.getElementById('clear-moves-btn');
+const moreBtn = document.getElementById('more-btn');
+const moreMenu = document.getElementById('more-menu');
+const clearMovesBtn = document.getElementById('more-clear-moves');
+const annotateBtn = document.getElementById('annotate-btn');
 const clearAnnotationsBtn = document.getElementById('clear-annotations-btn');
 const importDialog = document.getElementById('import-dialog');
 const importInput = document.getElementById('import-input');
@@ -627,8 +629,8 @@ function refresh() {
   navPrev.disabled = entry.id === moveTree.id;
   navNext.disabled = !entry.children.length;
   navLast.disabled = !mainChildOf(entry);
-  if (clearBtn) clearBtn.disabled = moveTree.children.length === 0 && currentFen === START_FEN;
-  if (clearMovesBtn) clearMovesBtn.disabled = moveTree.children.length === 0;
+  if (clearMovesBtn) clearMovesBtn.disabled = moveTree.children.length === 0 && currentFen === START_FEN;
+  if (annotateBtn) annotateBtn.disabled = currentNode() === moveTree;
   if (clearAnnotationsBtn) clearAnnotationsBtn.disabled = !hasAnnotations();
   renderMoveList();
   renderMoveSelector();
@@ -1133,6 +1135,24 @@ function isSideVariation(entry) {
   return Boolean(parent && parent.mainChildId !== entry.id);
 }
 
+// Number of side-variation moves from entry back to the root: 0 on the main line, 1 for a variation
+// of the main line, 2 for a variation inside a variation, and so on.
+function variationLevel(entry) {
+  let level = 0;
+  for (let node = entry; parentOf(node); node = parentOf(node)) {
+    if (isSideVariation(node)) level += 1;
+  }
+  return level;
+}
+
+// First move of the innermost variation containing entry (entry itself if it starts one), or null on the main line.
+function variationHead(entry) {
+  for (let node = entry; parentOf(node); node = parentOf(node)) {
+    if (isSideVariation(node)) return node;
+  }
+  return null;
+}
+
 function toggleMoveGlyph(entry, glyphId) {
   if (!entry.san || !MOVE_GLYPH_BY_ID.has(glyphId)) return;
   entry.moveGlyph = entry.moveGlyph === glyphId ? null : glyphId;
@@ -1164,6 +1184,58 @@ function addContextAction(label, action, disabled = false, className = '', paren
     action();
   });
   parent.appendChild(button);
+}
+
+const MENU_ICON_MAIN_LINE =
+  '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h14"/><path d="M12 20V9"/><path d="m7 13 5-5 5 5"/></svg>';
+const MENU_ICON_PROMOTE =
+  '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5"/><path d="m6 11 6-6 6 6"/></svg>';
+const MENU_ICON_DELETE =
+  '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg>';
+
+// Icon button for the move menu's top actions. Clicking closes the menu, then runs action.
+function addMenuActionButton(parent, label, iconMarkup, action, gated) {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.setAttribute('role', 'menuitem');
+  button.className = 'move-context-action-button';
+  const icon = document.createElement('span');
+  icon.className = 'move-action-icon';
+  icon.innerHTML = iconMarkup;
+  button.append(icon, document.createTextNode(label));
+  button.addEventListener('click', () => {
+    closeMoveContextMenu();
+    action();
+  });
+  parent.appendChild(button);
+  gated.push(button);
+}
+
+// Top section of the move menu: Make main line on the left, Delete from here on the right.
+function addMoveActionsSection(entry, gated) {
+  const section = document.createElement('div');
+  section.className = 'move-menu-actions';
+  const left = document.createElement('div');
+  left.className = 'move-menu-actions-left';
+  const right = document.createElement('div');
+  right.className = 'move-menu-actions-right';
+
+  // Any move in a variation acts on the whole variation, through its first move (the head).
+  // Make main line: the path from the root to the variation becomes the main line.
+  // Level 2+ (variation inside a variation) also gets Promote variation:
+  // Promote variation swaps the head with its sibling that is the main continuation, both after the same move.
+  const head = variationHead(entry);
+  if (head) {
+    addMenuActionButton(left, 'Make main line', MENU_ICON_MAIN_LINE, () => makeMainLine(head), gated);
+  }
+  if (head && variationLevel(head) >= 2) {
+    addMenuActionButton(left, 'Promote variation', MENU_ICON_PROMOTE, () => promoteVariation(head), gated);
+  }
+  addMenuActionButton(right, 'Delete from here', MENU_ICON_DELETE, () => deleteMove(entry), gated);
+
+  section.append(left, right);
+  moveContextMenu.appendChild(section);
+  addContextDivider();
 }
 
 function addContextDivider() {
@@ -1258,6 +1330,7 @@ function addGlyphSection(label, glyphs, getCurrentId, onSelect, shortcutPrefix, 
   return sync;
 }
 
+// Moves the variation up one level: it becomes the main continuation of its parent move.
 function promoteVariation(entry) {
   const parent = parentOf(entry);
   if (!parent || parent.mainChildId === entry.id) return;
@@ -1265,21 +1338,12 @@ function promoteVariation(entry) {
   refresh();
 }
 
-function reorderVariation(entry, direction) {
-  const parent = parentOf(entry);
-  if (!parent || parent.mainChildId === entry.id) return;
-  const variationIndexes = parent.children
-    .map((child, index) => ({ child, index }))
-    .filter(({ child }) => child.id !== parent.mainChildId);
-  const position = variationIndexes.findIndex(({ child }) => child.id === entry.id);
-  const target = position + direction;
-  if (position < 0 || target < 0 || target >= variationIndexes.length) return;
-  const sourceIndex = variationIndexes[position].index;
-  const targetIndex = variationIndexes[target].index;
-  [parent.children[sourceIndex], parent.children[targetIndex]] = [
-    parent.children[targetIndex],
-    parent.children[sourceIndex],
-  ];
+// Makes the whole path from the game root to entry the main line: each ancestor step becomes
+// the main continuation of its parent. Every step swaps siblings, so all positions stay legal.
+function makeMainLine(entry) {
+  for (let node = entry; parentOf(node); node = parentOf(node)) {
+    parentOf(node).mainChildId = node.id;
+  }
   refresh();
 }
 
@@ -1403,8 +1467,12 @@ function buildMoveContextMenu(entry) {
   okButton.className = 'move-menu-ok';
   okButton.textContent = 'OK';
 
+  // Actions that would drop unsaved draft edits are disabled while the draft differs from the move.
+  const editGated = [];
   const updateOk = () => {
-    okButton.disabled = !draftChanged(entry, draft);
+    const changed = draftChanged(entry, draft);
+    okButton.disabled = !changed;
+    for (const button of editGated) button.disabled = changed;
   };
   const apply = () => {
     if (!draftChanged(entry, draft)) return;
@@ -1416,6 +1484,8 @@ function buildMoveContextMenu(entry) {
   };
   cancelButton.addEventListener('click', closeMoveContextMenu);
   okButton.addEventListener('click', apply);
+
+  addMoveActionsSection(entry, editGated);
 
   const pair = document.createElement('div');
   pair.className = 'move-context-pair';
@@ -1445,20 +1515,6 @@ function buildMoveContextMenu(entry) {
 
   const textarea = addCommentEditor(draft, updateOk, apply);
 
-  // Variation actions sit between the comment and the footer, set off by a divider.
-  if (isSideVariation(entry)) {
-    addContextDivider();
-    const parent = parentOf(entry);
-    const variations = parent.children.filter((child) => child.id !== parent.mainChildId);
-    const variationIndex = variations.findIndex((child) => child.id === entry.id);
-    addContextAction('Make main line', () => promoteVariation(entry));
-    if (variations.length > 1) {
-      addContextAction('Move variation up', () => reorderVariation(entry, -1), variationIndex === 0);
-      addContextAction('Move variation down', () => reorderVariation(entry, 1), variationIndex === variations.length - 1);
-    }
-  }
-
-  addContextAction('Delete moves from here', () => deleteMove(entry), false, 'move-context-action-button', footer);
   footer.append(cancelButton, okButton);
   moveContextMenu.appendChild(footer);
   updateOk();
@@ -1991,22 +2047,28 @@ deleteConfirm.addEventListener('click', () => {
 
 importBtn.addEventListener('click', openImportDialog);
 
-if (clearBtn) {
-  clearBtn.addEventListener('click', () => {
-    if (moveTree.children.length === 0 && currentFen === START_FEN) return;
-    openConfirmDialog({
-      title: 'Clear all moves?',
-      message: 'Deletes all moves and resets the board to the starting position. This cannot be undone.',
-      label: 'Clear',
-      onConfirm: resetGame,
-    });
-  });
+function closeMoreMenu() {
+  moreMenu.hidden = true;
+  moreBtn.setAttribute('aria-expanded', 'false');
 }
 
-// Clearing discards every move, so it always asks first. The button is disabled
+moreBtn.addEventListener('click', () => {
+  const open = moreMenu.hidden;
+  moreMenu.hidden = !open;
+  moreBtn.setAttribute('aria-expanded', String(open));
+});
+
+document.addEventListener('click', (event) => {
+  if (!moreMenu.hidden && !moreBtn.contains(event.target) && !moreMenu.contains(event.target)) {
+    closeMoreMenu();
+  }
+});
+
+// Clearing discards every move, so it always asks first. The menu item is disabled
 // when there are no moves, so the confirm dialog is only reachable with moves present.
 if (clearMovesBtn) {
   clearMovesBtn.addEventListener('click', () => {
+    closeMoreMenu();
     if (moveTree.children.length === 0 && currentFen === START_FEN) return;
     openConfirmDialog({
       title: 'Clear all moves?',
@@ -2087,6 +2149,10 @@ document.addEventListener('keydown', (event) => {
   }
   if (event.key === 'Escape' && settingsMenu && !settingsMenu.hidden) {
     closeSettings();
+    return;
+  }
+  if (event.key === 'Escape' && moreMenu && !moreMenu.hidden) {
+    closeMoreMenu();
     return;
   }
   if (isEditableTarget(event.target)) return;
@@ -2316,6 +2382,15 @@ function buildPgn(options = {}) {
   const main = mainChildOf(moveTree);
   const movetext = main ? formatLine(main, moveTree, true, true, mainChildOf, includeVariations, includeAnnotations).join(' ') : '';
   return assemblePgn(lines, movetext, termination);
+}
+
+// Same menu as right-clicking a move, for the current move. The root position has no move to annotate.
+if (annotateBtn) {
+  annotateBtn.addEventListener('click', (event) => {
+    const entry = currentNode();
+    if (entry === moveTree) return;
+    openMoveContextMenu(event, entry);
+  });
 }
 
 const shareBtn = document.getElementById('share-btn');
@@ -2784,7 +2859,8 @@ if (showLastMoveInput) {
 document.addEventListener('click', (event) => {
   // A target removed by a rebuild (glyph pick) is not an outside click.
   if (!event.target.isConnected) return;
-  if (!moveContextMenu.hidden && !moveContextMenu.contains(event.target)) {
+  // The Annotate button opens the menu from its own click handler, which runs before this listener.
+  if (!moveContextMenu.hidden && !moveContextMenu.contains(event.target) && !annotateBtn?.contains(event.target)) {
     closeMoveContextMenu();
   }
   if (
