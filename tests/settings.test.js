@@ -1,5 +1,23 @@
-import { describe, expect, it } from 'vitest';
-import { DEFAULT_SETTINGS, LINE_COUNTS, normalizeSettings, RATINGS } from '../src/eval/settings.js';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { DEFAULT_SETTINGS, LINE_COUNTS, loadSettings, normalizeSettings, RATINGS, saveSettings } from '../src/eval/settings.js';
+import { KEY_PREFIX } from '../src/storage.js';
+
+const PREFS_KEY = `${KEY_PREFIX}eval`;
+const TOKEN_KEY = `${KEY_PREFIX}lichessToken`;
+
+function stubLocalStorage(initial = {}) {
+  const data = new Map(Object.entries(initial));
+  vi.stubGlobal('localStorage', {
+    getItem: (key) => (data.has(key) ? data.get(key) : null),
+    setItem: (key, value) => data.set(key, String(value)),
+    removeItem: (key) => data.delete(key),
+  });
+  return data;
+}
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
 
 describe('normalizeSettings', () => {
   it('returns defaults for non-object input', () => {
@@ -68,5 +86,46 @@ describe('normalizeSettings', () => {
     expect(normalizeSettings({ lichessRatings: { 1500: 0.4 } }).lichessRatings).toEqual({ 1500: 0.4 });
     expect(normalizeSettings({ lichessRatings: 'x' }).lichessRatings).toBeNull();
     expect(normalizeSettings({ lichessRatings: null }).lichessRatings).toBeNull();
+  });
+});
+
+describe('token storage', () => {
+  it('writes the token under its own key and keeps it out of the preferences blob', () => {
+    const data = stubLocalStorage();
+    saveSettings({ ...DEFAULT_SETTINGS, token: 'abc123', lines: 5 });
+    const prefs = JSON.parse(data.get(PREFS_KEY));
+    expect(prefs).not.toHaveProperty('token');
+    expect(prefs.lines).toBe(5);
+    expect(data.get(TOKEN_KEY)).toBe('abc123');
+    expect(loadSettings().token).toBe('abc123');
+  });
+
+  it('migrates a token found in the old preferences blob once and removes it from the blob', () => {
+    const data = stubLocalStorage({ [PREFS_KEY]: JSON.stringify({ lines: 4, token: '  legacy  ' }) });
+    const settings = loadSettings();
+    expect(settings.token).toBe('legacy');
+    expect(settings.lines).toBe(4);
+    expect(data.get(TOKEN_KEY)).toBe('legacy');
+    expect(JSON.parse(data.get(PREFS_KEY))).not.toHaveProperty('token');
+
+    // A second load reads the token from its own key and leaves the blob alone.
+    const before = data.get(PREFS_KEY);
+    expect(loadSettings().token).toBe('legacy');
+    expect(data.get(PREFS_KEY)).toBe(before);
+  });
+
+  it('keeps an existing token key over a legacy blob token', () => {
+    const data = stubLocalStorage({
+      [PREFS_KEY]: JSON.stringify({ token: 'old' }),
+      [TOKEN_KEY]: 'current',
+    });
+    expect(loadSettings().token).toBe('current');
+    expect(data.get(TOKEN_KEY)).toBe('current');
+    expect(JSON.parse(data.get(PREFS_KEY))).not.toHaveProperty('token');
+  });
+
+  it('loads defaults when nothing is stored', () => {
+    stubLocalStorage();
+    expect(loadSettings()).toEqual(DEFAULT_SETTINGS);
   });
 });

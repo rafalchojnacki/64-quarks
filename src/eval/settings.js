@@ -1,4 +1,4 @@
-import { KEY_PREFIX, getJSON, setJSON } from '../storage.js';
+import { KEY_PREFIX, getJSON, getString, setJSON, setString } from '../storage.js';
 
 export const LINE_COUNTS = [1, 2, 3, 4, 5, 6];
 
@@ -31,18 +31,33 @@ export const CHANCES_VIEWS = [
   { value: 'peers', label: 'Peer' },
 ];
 
-// token is an optional Lichess API token. Empty means anonymous access.
+// token is an optional Lichess API token. Empty means anonymous access. It is kept
+// in memory with the other settings but stored under its own key (TOKEN_KEY), not
+// in the preferences blob.
 
 export const DEFAULT_SETTINGS = { lines: 3, quality: 'standard', rating: 'auto', playRateView: 'both', chancesView: 'peers', preview: false, token: '', lichessUsername: '', explorerScores: true, lichessRatings: null, showEngineArrows: false, showContinuation: true };
 
 const STORAGE_KEY = `${KEY_PREFIX}eval`;
+const TOKEN_KEY = `${KEY_PREFIX}lichessToken`;
 
+// Reads the preferences blob and the token. Blobs written before the token had its
+// own key carry a token field: it is moved to TOKEN_KEY once and dropped from the blob.
 export function loadSettings() {
-  return normalizeSettings(getJSON(STORAGE_KEY, null));
+  const stored = getJSON(STORAGE_KEY, null);
+  const source = stored && typeof stored === 'object' ? stored : {};
+  const legacyToken = typeof source.token === 'string' ? source.token.trim() : '';
+  if (legacyToken && !getString(TOKEN_KEY, '').trim()) setString(TOKEN_KEY, legacyToken);
+  const settings = normalizeSettings({ ...source, token: getString(TOKEN_KEY, '') });
+  if (legacyToken) saveSettings(settings);
+  return settings;
 }
 
+// Writes the token under TOKEN_KEY and everything else under STORAGE_KEY. The token
+// is never part of the preferences blob.
 export function saveSettings(settings) {
-  setJSON(STORAGE_KEY, normalizeSettings(settings));
+  const { token, ...preferences } = normalizeSettings(settings);
+  setJSON(STORAGE_KEY, preferences);
+  setString(TOKEN_KEY, token);
 }
 
 // Falls back to defaults for any missing or out-of-range value.

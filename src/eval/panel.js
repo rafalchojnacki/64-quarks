@@ -5,6 +5,7 @@ import { DSC_MASTERS_QUERY, DSC_MODEL_URL, loadDsc, predictDsc } from './dsc.js'
 import {
   fetchMastersDatabase,
   fetchPeerDatabase,
+  LichessError,
   validateLichessToken,
   fetchLichessAccount,
   fetchLichessRatings,
@@ -440,12 +441,12 @@ export class EvalPanel {
       if (!this.settings.lichessUsername) {
         fetchLichessAccount(this.settings.token)
           .then((username) => this.updateSettings({ lichessUsername: username }))
-          .catch(() => {});
+          .catch((error) => this.reportAccountError(error));
       }
       if (!this.settings.lichessRatings) {
         fetchLichessRatings(this.settings.token)
           .then((ratings) => this.updateSettings({ lichessRatings: ratings }))
-          .catch(() => {});
+          .catch((error) => this.reportAccountError(error));
       }
     }
     this.bind();
@@ -793,6 +794,15 @@ export class EvalPanel {
     this.lichessLinkForm.hidden = !open;
     if (this.lichessLinkBtn) {
       this.lichessLinkBtn.textContent = this.lichessLinkForm.hidden ? (this.settings.lichessUsername ? '[disconnect]' : '[connect]') : '[hide]';
+    }
+  }
+
+  // Shows a Lichess error in the token status. Other errors are logged only.
+  reportAccountError(error) {
+    if (error instanceof LichessError) {
+      this.setTokenStatus('error', error.message);
+    } else {
+      console.warn('Loading the Lichess account failed', error);
     }
   }
 

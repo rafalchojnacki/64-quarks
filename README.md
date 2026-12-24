@@ -16,6 +16,13 @@ move tree, and see engine lines with human-likelihood data.
   probability column where the Masters database has too few games (marked `E`).
 - Five page themes and three piece sets.
 
+## Lichess token
+
+The opening explorer and the account features need a Lichess API token. The
+token is stored in this browser's localStorage under its own key, separate from
+the other settings. Any script running on the page can read it. Use a personal
+token with no scopes, and revoke it on lichess.org when you no longer need it.
+
 ## Evaluation models
 
 Stockfish is bundled with the app. The human-move models run locally in the

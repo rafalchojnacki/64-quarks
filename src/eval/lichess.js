@@ -32,6 +32,23 @@ const CACHE_LIMIT = 100;
 
 export class LichessError extends Error {}
 
+// Origins that may receive the Authorization header. The explorer is served from
+// its own host, so it is listed alongside lichess.org. Compared by exact origin, so
+// a lookalike host such as lichess.org.example.com is refused.
+const TOKEN_ORIGINS = new Set(['https://lichess.org', 'https://explorer.lichess.org']);
+
+// Throws unless `url` is on a Lichess origin. Call it before sending any request that
+// carries the token.
+export function assertTokenOrigin(url) {
+  let origin;
+  try {
+    origin = new URL(url).origin;
+  } catch {
+    origin = null;
+  }
+  if (!TOKEN_ORIGINS.has(origin)) throw new LichessError(`refusing to send the Lichess token to ${origin ?? 'an invalid URL'}`);
+}
+
 // The Lichess rating group that contains `rating` (e.g. 1500 -> 1400).
 export function ratingGroup(rating) {
   return RATING_GROUPS.filter((group) => group <= rating).at(-1);
@@ -103,6 +120,7 @@ async function getExplorer(url, token, requireToken = true) {
     if (cache.has(url)) return cache.get(url);
     if (Date.now() < cooldownUntil) throw new LichessError('rate limited, try again later');
 
+    if (token) assertTokenOrigin(url);
     let response;
     try {
       response = await fetch(url, token ? { headers: authHeaders(token) } : {});
@@ -134,6 +152,7 @@ function authHeaders(token) {
 export function validateLichessToken(token) {
   const url = `${MASTERS_URL}?${new URLSearchParams({ fen: START_FEN })}`;
   return enqueue(async () => {
+    assertTokenOrigin(url);
     let response;
     try {
       response = await fetch(url, { headers: authHeaders(token) });
@@ -153,9 +172,11 @@ export function validateLichessToken(token) {
 // Resolves with the username string, or throws a LichessError.
 export function fetchLichessAccount(token) {
   return enqueue(async () => {
+    const url = 'https://lichess.org/api/account';
+    assertTokenOrigin(url);
     let response;
     try {
-      response = await fetch('https://lichess.org/api/account', { headers: authHeaders(token) });
+      response = await fetch(url, { headers: authHeaders(token) });
     } catch {
       throw new LichessError('network error, try again');
     }
@@ -176,6 +197,7 @@ export function fetchLichessAccount(token) {
 export function fetchLichessGames(username, token, max = 10) {
   const url = `https://lichess.org/api/games/user/${encodeURIComponent(username)}?max=${encodeURIComponent(String(max))}&opening=true&clocks=true`;
   return enqueue(async () => {
+    if (token) assertTokenOrigin(url);
     let response;
     try {
       response = await fetch(url, {
@@ -212,9 +234,11 @@ export function fetchLichessGames(username, token, max = 10) {
 // { bullet, blitz, rapid, classical } (numbers or null), or throws.
 export function fetchLichessRatings(token) {
   return enqueue(async () => {
+    const url = 'https://lichess.org/api/account';
+    assertTokenOrigin(url);
     let response;
     try {
-      response = await fetch('https://lichess.org/api/account', { headers: authHeaders(token) });
+      response = await fetch(url, { headers: authHeaders(token) });
     } catch {
       throw new LichessError('network error, try again');
     }

@@ -1,5 +1,27 @@
-import { describe, expect, it } from 'vitest';
-import { ALL_SPEEDS, SPEEDS } from '../src/eval/lichess.js';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import {
+  ALL_SPEEDS,
+  assertTokenOrigin,
+  fetchLichessAccount,
+  fetchLichessRatings,
+  fetchPeerDatabase,
+  LichessError,
+  SPEEDS,
+} from '../src/eval/lichess.js';
+
+// Replaces globalThis.fetch with a stub that answers every call with `respond(url, init)`.
+function stubFetch(respond) {
+  const calls = [];
+  vi.stubGlobal('fetch', vi.fn(async (url, init) => {
+    calls.push({ url: String(url), init });
+    return respond(String(url), init);
+  }));
+  return calls;
+}
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
 
 describe('SPEEDS', () => {
   it('lists the Lichess speeds with their labels, in display order', () => {
@@ -15,5 +37,50 @@ describe('SPEEDS', () => {
 
   it('joins every speed for the explorer API', () => {
     expect(ALL_SPEEDS).toBe('ultraBullet,bullet,blitz,rapid,classical,correspondence');
+  });
+});
+
+describe('token origin', () => {
+  it('accepts Lichess origins', () => {
+    expect(() => assertTokenOrigin('https://lichess.org/api/account')).not.toThrow();
+    expect(() => assertTokenOrigin('https://explorer.lichess.org/masters?fen=x')).not.toThrow();
+  });
+
+  it('refuses other origins, including lookalike hosts', () => {
+    for (const url of ['https://evil.example/api', 'https://lichess.org.evil.example/api', 'http://lichess.org/api/account', 'not a url']) {
+      expect(() => assertTokenOrigin(url)).toThrow(LichessError);
+    }
+  });
+
+  it('sends the token only to lichess.org for the account request', async () => {
+    const calls = stubFetch(() => new Response(JSON.stringify({ username: 'someone' }), { status: 200 }));
+    await expect(fetchLichessAccount('tok-account')).resolves.toBe('someone');
+    expect(calls).toHaveLength(1);
+    expect(calls[0].url).toBe('https://lichess.org/api/account');
+    expect(calls[0].init.headers.Authorization).toBe('Bearer tok-account');
+  });
+
+  it('sends the token to the explorer host for explorer requests', async () => {
+    const calls = stubFetch(() => new Response(JSON.stringify({ white: 1, draws: 0, black: 0, moves: [] }), { status: 200 }));
+    await fetchPeerDatabase({ fen: '8/8/8/8/8/8/8/K6k w - - 0 1', rating: 1500, speed: 'blitz', token: 'tok-explorer' });
+    expect(calls).toHaveLength(1);
+    expect(calls[0].url.startsWith('https://explorer.lichess.org/lichess?')).toBe(true);
+    expect(calls[0].init.headers.Authorization).toBe('Bearer tok-explorer');
+  });
+
+  it('surfaces a rejected token as a LichessError', async () => {
+    stubFetch(() => new Response('', { status: 401 }));
+    await expect(fetchLichessRatings('bad')).rejects.toThrow(LichessError);
+  });
+
+  it('sets a cooldown after HTTP 429 in a fresh module instance', async () => {
+    vi.resetModules();
+    const lichess = await import('../src/eval/lichess.js');
+    const calls = stubFetch(() => new Response('', { status: 429 }));
+    const request = { fen: '8/8/8/8/8/8/8/K6k w - - 0 1', rating: 1500, speed: 'blitz', token: 'tok-429' };
+    await expect(lichess.fetchPeerDatabase(request)).rejects.toThrow('rate limited');
+    await expect(lichess.fetchPeerDatabase(request)).rejects.toThrow('rate limited');
+    // The second call is refused by the cooldown without another request.
+    expect(calls).toHaveLength(1);
   });
 });
