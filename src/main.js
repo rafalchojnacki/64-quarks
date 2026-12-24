@@ -4,9 +4,8 @@ import {
   getString,
   setBool,
   setString,
-  sessionGetJSON,
-  sessionSetJSON,
 } from './storage.js';
+import { createStatePersistence } from './persistence.js';
 import { Chessground } from '@lichess-org/chessground';
 import {
   fenOf,
@@ -145,7 +144,7 @@ let showDests = getBool(`${KEY_PREFIX}showDests`, true);
 let showLastMove = getBool(`${KEY_PREFIX}showLastMove`, true);
 let showStrips = getBool(`${KEY_PREFIX}showStrips`, true);
 let currentPieces = getString(`${KEY_PREFIX}pieces`, null) || 'staunty';
-const STATE_KEY = `${KEY_PREFIX}state`;
+const statePersistence = createStatePersistence();
 
 const turnColor = (fen) => (sideToMoveOfFen(fen) === 'w' ? 'white' : 'black');
 const orientation = () => (flipped ? 'black' : 'white');
@@ -234,11 +233,7 @@ function legalDests() {
 }
 
 function saveState() {
-  try {
-    sessionSetJSON(STATE_KEY, { moveTree: tree.root, currentNodeId, flipped });
-  } catch {
-    /* ignore storage errors */
-  }
+  statePersistence.save({ tree, currentNodeId, flipped });
 }
 
 // Called by the board whenever the user draws or clears shapes. They are stored on the current node.
@@ -2702,50 +2697,16 @@ renderTimer();
 initSidebarSplit();
 
 function loadState() {
-  const saved = sessionGetJSON(STATE_KEY, null);
+  const saved = statePersistence.load();
   if (!saved) return false;
 
-  if (saved.moveTree) {
-    const ids = new Set();
-    const isValidNode = (node, isRoot = false) => {
-      if (!node || typeof node.id !== 'string' || ids.has(node.id) || !isValidFen(node.fen)) return false;
-      if (!isRoot && (typeof node.san !== 'string' || !['w', 'b'].includes(node.color))) return false;
-      if (!Array.isArray(node.children)) return false;
-      ids.add(node.id);
-      return node.children.every((child) => isValidNode(child));
-    };
-    if (!isValidNode(saved.moveTree, true)) return false;
-    if (!saved.moveTree.metadata || typeof saved.moveTree.metadata !== 'object') saved.moveTree.metadata = {};
-    tree.setRoot(saved.moveTree);
-    currentNodeId = tree.hasNode(saved.currentNodeId) ? saved.currentNodeId : tree.root.id;
-  } else {
-    if (!Array.isArray(saved.timeline) || saved.timeline.length === 0) return false;
-    if (!saved.timeline.every((entry) => entry && isValidFen(entry.fen))) return false;
-    tree.reset(saved.timeline[0].fen);
-    let parent = tree.root;
-    saved.timeline.slice(1).forEach((entry) => {
-      const child = {
-        ...entry,
-        id: tree.newNodeId(),
-        promotion: entry.promotion || null,
-        children: [],
-        mainChildId: null,
-      };
-      parent.children.push(child);
-      parent.mainChildId = child.id;
-      parent = child;
-    });
-    tree.reindex();
-    const legacyCursor = Number.isInteger(saved.cursor) ? saved.cursor : saved.timeline.length - 1;
-    const legacyPath = tree.nodes();
-    currentNodeId = legacyPath[Math.max(0, Math.min(legacyCursor, legacyPath.length - 1))].id;
-  }
-
+  tree.setRoot(saved.root);
+  currentNodeId = saved.currentNodeId;
   resetMoveSelection();
   currentFen = currentNode().fen;
   game = positionFromFen(currentFen);
   if (!game) return false;
-  flipped = Boolean(saved.flipped);
+  flipped = saved.flipped;
   return true;
 }
 
@@ -2755,6 +2716,12 @@ if (!loadState()) {
   tree.reset(START_FEN);
   currentNodeId = tree.root.id;
 }
+
+// Pending saves are written when the page is hidden or closed, so a debounced save is not lost.
+window.addEventListener('pagehide', () => statePersistence.flush());
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'hidden') statePersistence.flush();
+});
 initMovesSettings(moveLayout, (value) => {
   moveLayout = value;
   renderMoveList();
