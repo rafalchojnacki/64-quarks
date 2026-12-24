@@ -44,6 +44,8 @@ import { initSidebarSplit } from './sidebar-split.js';
 import { initMovesSettings, loadMoveLayout } from './move-layout.js';
 import { createMoveList } from './move-list.js';
 import { createMoveContextMenu } from './context-menu.js';
+import { createTimer } from './timer.js';
+import { createMetaPanel, formatTimeControl } from './meta-panel.js';
 
 import {
   MoveTree,
@@ -419,7 +421,7 @@ function refresh() {
     ancestor = tree.parentOf(ancestor);
   }
   evalPanel.setFen(currentFen, ancestorFens, tree.root?.metadata?.TimeControl ?? null);
-  renderMetaPanel();
+  metaPanel.render();
   if (shareDialog && !shareDialog.hidden) updateShareDialog();
   saveState();
 }
@@ -974,7 +976,7 @@ document.addEventListener('keydown', (event) => {
         clearTimeout(pendingTimerChordTimeout);
         pendingTimerChordTimeout = null;
       }
-      restartTimer();
+      timer.restart();
       return;
     }
     if (k === 'c') {
@@ -984,7 +986,7 @@ document.addEventListener('keydown', (event) => {
         clearTimeout(pendingTimerChordTimeout);
         pendingTimerChordTimeout = null;
       }
-      resetTimer();
+      timer.reset();
       return;
     }
     if (k === 's') {
@@ -994,8 +996,8 @@ document.addEventListener('keydown', (event) => {
         clearTimeout(pendingTimerChordTimeout);
         pendingTimerChordTimeout = null;
       }
-      if (!timerRunning) {
-        startTimer();
+      if (!timer.isRunning()) {
+        timer.start();
       }
       return;
     }
@@ -1006,7 +1008,7 @@ document.addEventListener('keydown', (event) => {
         clearTimeout(pendingTimerChordTimeout);
         pendingTimerChordTimeout = null;
       }
-      pauseTimer();
+      timer.pause();
       return;
     }
     if (k === 't') {
@@ -1016,7 +1018,7 @@ document.addEventListener('keydown', (event) => {
         clearTimeout(pendingTimerChordTimeout);
         pendingTimerChordTimeout = null;
       }
-      toggleTimerPanel();
+      timer.togglePanel();
       return;
     }
     pendingTimerChord = false;
@@ -1225,122 +1227,19 @@ if (sharePgnDownload) {
   });
 }
 
-const timerToggle = document.getElementById('timer-toggle');
-const timerPanel = document.getElementById('timer-panel');
-const timerDisplay = document.getElementById('timer-display');
-const timerStartPause = document.getElementById('timer-startpause');
-const timerReset = document.getElementById('timer-reset');
-const timerRestart = document.getElementById('timer-restart');
+const timer = createTimer({
+  elements: {
+    display: document.getElementById('timer-display'),
+    toggle: document.getElementById('timer-toggle'),
+    panel: document.getElementById('timer-panel'),
+    startPause: document.getElementById('timer-startpause'),
+    reset: document.getElementById('timer-reset'),
+    restart: document.getElementById('timer-restart'),
+  },
+});
 
-let timerSeconds = 0;
-let timerRunning = false;
-let timerId = null;
 let pendingTimerChord = false;
 let pendingTimerChordTimeout = null;
-
-const formatTime = (total) => {
-  const minutes = Math.floor(total / 60);
-  const seconds = total % 60;
-  return `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
-};
-
-function renderTimer() {
-  if (timerDisplay) {
-    timerDisplay.textContent = formatTime(timerSeconds);
-  }
-  if (timerToggle) {
-    timerToggle.classList.toggle('running', timerRunning);
-  }
-  if (timerStartPause) {
-    timerStartPause.innerHTML = timerRunning
-      ? '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="5" width="4" height="14" fill="currentColor"/><rect x="14" y="5" width="4" height="14" fill="currentColor"/></svg>'
-      : '<svg viewBox="0 0 24 24" aria-hidden="true"><polygon fill="currentColor" points="5 3 19 12 5 21 5 3" /></svg>';
-    timerStartPause.setAttribute('aria-label', timerRunning ? 'Pause' : 'Start');
-    timerStartPause.title = timerRunning ? 'Pause (Alt+T, P)' : 'Start (Alt+T, S)';
-  }
-  if (timerRestart) {
-    timerRestart.disabled = !timerRunning;
-  }
-}
-
-function stopTimer() {
-  if (timerId) {
-    clearInterval(timerId);
-  }
-  timerId = null;
-  timerRunning = false;
-}
-
-function resetTimer() {
-  stopTimer();
-  timerSeconds = 0;
-  renderTimer();
-}
-
-function restartTimer() {
-  if (!timerRunning) return;
-  timerSeconds = 0;
-  if (timerId) {
-    clearInterval(timerId);
-  }
-  timerId = setInterval(() => {
-    timerSeconds += 1;
-    renderTimer();
-  }, 1000);
-  renderTimer();
-}
-
-function toggleTimer() {
-  if (timerRunning) {
-    pauseTimer();
-  } else {
-    startTimer();
-  }
-}
-
-function startTimer() {
-  if (timerRunning) return;
-  timerRunning = true;
-  if (timerId) {
-    clearInterval(timerId);
-  }
-  timerId = setInterval(() => {
-    timerSeconds += 1;
-    renderTimer();
-  }, 1000);
-  renderTimer();
-}
-
-function pauseTimer() {
-  if (!timerRunning) return;
-  stopTimer();
-  renderTimer();
-}
-
-function toggleTimerPanel() {
-  if (!timerPanel || !timerToggle) return;
-  const willShow = timerPanel.hidden;
-  timerPanel.hidden = !willShow;
-  timerToggle.setAttribute('aria-pressed', String(willShow));
-  timerToggle.title = willShow ? 'Hide timer' : 'Show timer';
-  if (!willShow && !timerRunning) resetTimer();
-}
-
-if (timerStartPause) {
-  timerStartPause.addEventListener('click', toggleTimer);
-}
-
-if (timerReset) {
-  timerReset.addEventListener('click', resetTimer);
-}
-
-if (timerRestart) {
-  timerRestart.addEventListener('click', restartTimer);
-}
-
-if (timerToggle) {
-  timerToggle.addEventListener('click', toggleTimerPanel);
-}
 
 const settingsToggle = document.getElementById('settings-toggle');
 const settingsMenu = document.getElementById('settings-menu');
@@ -1348,6 +1247,10 @@ const showDestsInput = document.getElementById('setting-show-dests');
 const showLastMoveInput = document.getElementById('setting-show-last-move');
 const showStripsInput = document.getElementById('setting-show-strips');
 const metaPanelEl = document.getElementById('meta-panel');
+const metaPanel = createMetaPanel({
+  elements: { panel: metaPanelEl },
+  getMetadata: () => tree.root?.metadata || {},
+});
 const themeButtons = document.querySelectorAll('[data-theme-value]');
 
 function applyTheme(theme) {
@@ -1463,81 +1366,6 @@ if (aboutToggle && aboutMore) {
   });
 }
 
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-
-// A PGN tag value is usable unless it is empty or a placeholder ("?", "*", "-").
-function metaValue(value) {
-  if (typeof value !== 'string') return null;
-  const text = value.trim();
-  return text && !/^[?*-]+$/.test(text) ? text : null;
-}
-
-// PGN date (YYYY.MM.DD, with ?? for unknown parts) to a readable form, e.g. "1 Oct 2026".
-function formatMetaDate(value) {
-  const match = /^(\d{4}|\?{4})\.(\d{2}|\?{2})\.(\d{2}|\?{2})$/.exec(value || '');
-  if (!match) return metaValue(value);
-  const [, year, month, day] = match;
-  const hasYear = /^\d{4}$/.test(year);
-  const hasMonth = /^\d{2}$/.test(month) && Number(month) >= 1 && Number(month) <= 12;
-  const hasDay = /^\d{2}$/.test(day) && Number(day) >= 1;
-  if (hasYear && hasMonth && hasDay) return `${Number(day)} ${MONTHS[Number(month) - 1]} ${year}`;
-  if (hasYear && hasMonth) return `${MONTHS[Number(month) - 1]} ${year}`;
-  if (hasYear) return year;
-  return null;
-}
-
-// Rating in brackets, or null when the tag is missing or not a number.
-function metaElo(value) {
-  const text = metaValue(value);
-  return text && /^\d+$/.test(text) ? `(${text})` : null;
-}
-
-// PGN TimeControl ("300+3") to a readable form ("5+3"). Whole minutes are shown
-// in minutes, other base times in seconds ("90s+1"). Values that do not match the
-// clock format are shown as they are, e.g. "1/86400".
-function formatTimeControl(value) {
-  const text = metaValue(value);
-  if (!text) return null;
-  const match = /^(\d+)(?:\+(\d+))?$/.exec(text);
-  if (!match) return text;
-  const [, base, increment] = match;
-  const seconds = Number(base);
-  const baseText = seconds > 0 && seconds % 60 === 0 ? `${seconds / 60}` : `${seconds}s`;
-  return increment === undefined ? baseText : `${baseText}+${increment}`;
-}
-
-// Fills the left side panel (game information) from the root metadata. Fields without a
-// value are hidden. The panel is hidden when the right side panel is off or when there
-// is nothing to show.
-function renderMetaPanel() {
-  if (!metaPanelEl) return;
-  const meta = tree.root?.metadata || {};
-  const white = metaValue(meta.White);
-  const black = metaValue(meta.Black);
-  const fields = {
-    'meta-white-name': white,
-    'meta-white-elo': metaElo(meta.WhiteElo),
-    'meta-black-name': black,
-    'meta-black-elo': metaElo(meta.BlackElo),
-    'meta-result': metaValue(meta.Result),
-    'meta-date': formatMetaDate(meta.Date),
-    'meta-time': formatTimeControl(meta.TimeControl) ? `Time control: ${formatTimeControl(meta.TimeControl)}` : null,
-    'meta-event': metaValue(meta.Event),
-    'meta-round': metaValue(meta.Round) ? `Round ${metaValue(meta.Round)}` : null,
-  };
-  for (const [id, text] of Object.entries(fields)) {
-    const node = document.getElementById(id);
-    node.textContent = text ?? '';
-    node.hidden = !text;
-  }
-  // A player row is shown only when the player's name is known.
-  document.getElementById('meta-white').hidden = !white;
-  document.getElementById('meta-black').hidden = !black;
-  const hasData = Object.values(fields).some(Boolean);
-  metaPanelEl.hidden = !hasData;
-}
-
-
 if (showDestsInput) {
   showDestsInput.addEventListener('change', () => {
     showDestsInput.closest('.settings-item')?.setAttribute('aria-checked', String(showDestsInput.checked));
@@ -1566,7 +1394,7 @@ document.addEventListener('click', (event) => {
   }
 });
 
-renderTimer();
+timer.render();
 
 initSidebarSplit();
 
