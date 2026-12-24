@@ -2,38 +2,33 @@ import { StockfishEngine } from './stockfish.js';
 import { loadMaia, MAIA_MODEL_URL, scoreMoves } from './maia.js';
 import { DSC_MASTERS_QUERY, DSC_MODEL_URL, loadDsc, predictDsc } from './dsc.js';
 import {
-  fetchMastersDatabase,
-  fetchPeerDatabase,
   LichessError,
   validateLichessToken,
   fetchLichessAccount,
   fetchLichessRatings,
   gameSpeed,
-  SPEEDS,
-  ALL_SPEEDS,
 } from './lichess.js';
 import { createDropdown, el, positionPopover, segmentedGroup } from '../ui.js';
 import { setSplitEnabled } from '../sidebar-split.js';
 import { createEvaluationSummary } from './summary.js';
+import { createExplorer } from './explorer.js';
 import {
   MSG_CHANCES_FAILED,
   MSG_DOWNLOAD_FAILED,
   MSG_ENGINE_FAILED,
-  MSG_EXPLORER_FAILED,
   MSG_MOVE_PROBABILITY_FAILED,
+  databaseWdl,
+  gamesOf,
   placeholderWdl,
   scoreSourceSlot,
   userFacingError,
 } from './shared.js';
 import { attachTip, estimatedLabel, hideTip, PEER_CHANCES_ESTIMATE_TIP, PLAY_RATE_ESTIMATE_TIP } from './tooltip.js';
 import {
-  formatGameCount,
   formatPercent,
   formatScore,
-  scoreToCp,
   lossBand,
   lossForLine,
-  swapWdl,
   wdlFromWhite,
 } from './format.js';
 import {
@@ -61,24 +56,9 @@ const CONTINUATION_PLIES = 6;
 const MIB = 1024 * 1024;
 // Finished evaluations kept in memory, so revisiting a position is instant.
 const CACHE_SIZE = 10;
-// Explorer rows shown before the remaining database moves are grouped into "Other moves".
-const EXPLORER_MOVES = 6;
 // Smallest Chances share (0-1) whose percent text is drawn inside its bar segment.
 const WDL_LABEL_MIN_SHARE = 0.22;
 
-// Time-range choices of the Database view. `years` is how far back a preset reaches.
-const EXPLORER_RANGE_PRESETS = [
-  { value: 'all', label: 'All time' },
-  { value: 'last50', label: 'Last 50 years', years: 50 },
-  { value: 'last25', label: 'Last 25 years', years: 25 },
-  { value: 'last10', label: 'Last 10 years', years: 10 },
-  { value: 'last5', label: 'Last 5 years', years: 5 },
-  { value: 'custom', label: 'Custom' },
-];
-// Earliest year the Lichess and Masters explorers hold games for.
-const EXPLORER_FIRST_YEAR = 1952;
-// A single-move exact search gets this many times the quality's node budget.
-const EXACT_REFINE_FACTOR = 4;
 // Outer size of the move preview in pixels, frame included.
 const PREVIEW_SIZE = 200;
 function maiaProgressElement(status) {
@@ -144,16 +124,6 @@ function updateMaiaProgress(wrap, status) {
     wrap.removeAttribute('aria-valuenow');
     label.textContent = 'Downloading evaluation modes…';
   }
-}
-
-// Peer chances from a database move's counts, in the mover's point of view
-// (buildWdl converts it to White's). Null when the move has no games.
-function databaseWdl(counts, mover) {
-  if (!counts) return null;
-  const total = counts.white + counts.draws + counts.black;
-  if (!total) return null;
-  const white = { win: counts.white / total, draw: counts.draws / total, loss: counts.black / total };
-  return mover === 'w' ? white : swapWdl(white);
 }
 
 // Values for the two columns, one entry per line. The source is chosen per line:
@@ -239,22 +209,6 @@ function columnValues({ fen, lines, peer, masters, maia, dsc }) {
   };
 }
 
-// Total games behind one database move (0 when the move has no games).
-function gamesOf(counts) {
-  return counts ? counts.white + counts.draws + counts.black : 0;
-}
-
-// One combined entry for several database moves: summed counts and games, no uci.
-function aggregateMoves(entries) {
-  const counts = { white: 0, draws: 0, black: 0 };
-  for (const entry of entries) {
-    counts.white += entry.counts.white;
-    counts.draws += entry.counts.draws;
-    counts.black += entry.counts.black;
-  }
-  return { counts, games: entries.reduce((sum, entry) => sum + entry.games, 0) };
-}
-
 // Fixed-width slot to the right of a value, always present so values stay in
 // place. "D" marks a value from the database, "E" one estimated by Maia3 (used
 // when the database had too few games). Empty when no value exists.
@@ -307,7 +261,6 @@ export class EvalPanel {
       ],
       (value) => this.setMode(value),
     );
-    this.explorerSourceGroup = null;
     this.settingsBtn = doc.getElementById('eval-settings-btn');
     this.settingsMenu = doc.getElementById('eval-settings');
     this.ratingBtn = doc.getElementById('eval-rating-btn');
@@ -334,15 +287,6 @@ export class EvalPanel {
     this.settings = loadSettings();
     this.enabled = false;
     this.mode = 'off';
-    this.explorerSource = 'masters';
-    this.explorerLichessSpeed = 'all';
-    // Database view time range: { value: a preset value, from, to } (from/to only for custom).
-    this.explorerRange = { value: 'all', from: null, to: null };
-    this.explorerView = null;
-    // Stockfish scores of explorer moves, by quality, line count and FEN.
-    this.explorerScores = new Map();
-    // Moves already searched alone, by engineScores map, so each is tried once per position.
-    this.explorerRefineTried = new WeakMap();
     this.fen = null;
     // PGN TimeControl of the loaded game (null when unknown). Sets the speed whose
     // rating Auto uses.
@@ -353,13 +297,30 @@ export class EvalPanel {
     this.engine = null;
     this.runId = 0;
     this.view = null;
+    this.explorer = createExplorer({
+      elements: { body: this.body },
+      getFen: () => this.fen,
+      getSettings: () => this.settings,
+      getMode: () => this.mode,
+      getEngine: () => this.engine,
+      ensureEngine: () => (this.engine ??= new StockfishEngine()),
+      getRunId: () => this.runId,
+      nextRunId: () => ++this.runId,
+      isCurrent: (runId) => runId === this.runId,
+      effectivePeerRating: () => this.effectivePeerRating(),
+      refresh: () => this.render(),
+      bindPreview: (...args) => this.bindPreview(...args),
+      buildWdl: (...args) => this.buildWdl(...args),
+      buildCircles: (...args) => this.buildCircles(...args),
+      buildContinuationPlaceholder: () => this.buildContinuationPlaceholder(),
+    });
     this.summary = createEvaluationSummary({
       elements: { body: this.body },
       getFen: () => this.fen,
       getAncestors: () => this.ancestors,
       getEnabled: () => this.enabled,
       getSettings: () => this.settings,
-      getExplorerLichessSpeed: () => this.explorerLichessSpeed,
+      getExplorerLichessSpeed: () => this.explorer.getLichessSpeed(),
       getEngine: () => this.engine,
       ensureEngine: () => (this.engine ??= new StockfishEngine()),
       getView: () => this.view,
@@ -575,34 +536,12 @@ export class EvalPanel {
     if (this.mode === 'explorer') this.runExplorer();
   }
 
-  setExplorerLichessSpeed(value, { run = true } = {}) {
-    const allowed = new Set(['all', ...SPEEDS.map(({ value }) => value)]);
-    const next = allowed.has(value) ? value : 'all';
-    if (next === this.explorerLichessSpeed) return;
-    this.explorerLichessSpeed = next;
-    if (run && this.mode === 'explorer' && this.explorerSource === 'lichess') this.runExplorer();
+  setExplorerLichessSpeed(value, opts) {
+    this.explorer.setLichessSpeed(value, opts);
   }
 
-  setExplorerRange({ value, from = null, to = null }) {
-    const current = this.explorerRange;
-    if (value === current.value && from === current.from && to === current.to) return;
-    this.explorerRange = { value, from, to };
-    if (this.mode === 'explorer') this.runExplorer();
-  }
-
-  // Year bounds { from, to } of the Database view's time range, or null for all games.
-  explorerYears() {
-    const range = this.explorerRange;
-    if (range.value === 'custom') return { from: range.from, to: range.to };
-    const preset = EXPLORER_RANGE_PRESETS.find((option) => option.value === range.value);
-    if (!preset?.years) return null;
-    return { from: new Date().getFullYear() - preset.years, to: null };
-  }
-
-  explorerRangeLabel() {
-    const range = this.explorerRange;
-    if (range.value === 'custom') return `${range.from}-${range.to}`;
-    return EXPLORER_RANGE_PRESETS.find((option) => option.value === range.value)?.label ?? 'All time';
+  setExplorerRange(range) {
+    this.explorer.setRange(range);
   }
 
   // Begins a new evaluation session: clears any errors the user dismissed earlier.
@@ -637,7 +576,7 @@ export class EvalPanel {
       this.runId += 1;
       this.engine?.cancel();
       this.view = null;
-      this.explorerView = null;
+      this.explorer.clear();
       this.render();
       return;
     }
@@ -781,7 +720,7 @@ export class EvalPanel {
 
   syncControls() {
     this.modeGroup?.setValue(this.mode);
-    if (this.explorerSourceGroup) this.explorerSourceGroup.setValue(this.explorerSource);
+    this.explorer.syncControls();
     this.linesGroup.setValue(this.settings.lines);
     this.qualityGroup.setValue(this.settings.quality);
     this.playRateViewGroup.setValue(this.settings.playRateView);
@@ -833,415 +772,12 @@ export class EvalPanel {
     });
   }
 
-  async runExplorer() {
-    const runId = ++this.runId;
-    this.fen = this.fen || null;
-    if (!this.fen) {
-      this.explorerView = { state: 'done', fen: null, moves: [], total: 0, source: this.explorerSource, errors: [] };
-      this.render();
-      return;
-    }
-    const token = this.settings.token;
-    if (!token) {
-      this.explorerView = { state: 'error', fen: this.fen, message: 'A Lichess token is required for the opening explorer.', errors: ['A Lichess token is required for the opening explorer.'] };
-      this.render();
-      return;
-    }
-    this.explorerView = { state: 'loading', fen: this.fen, moves: [], total: 0, source: this.explorerSource, errors: [] };
-    this.render();
-    try {
-      const years = this.explorerYears();
-      const db = this.explorerSource === 'masters'
-        ? await fetchMastersDatabase({ fen: this.fen, years, token })
-        : await fetchPeerDatabase({ fen: this.fen, rating: this.effectivePeerRating(), speed: this.explorerLichessSpeed === 'all' ? ALL_SPEEDS : this.explorerLichessSpeed, years, token });
-      if (runId !== this.runId) return;
-      const moves = [...(db.moves?.entries?.() ?? [])]
-        .map(([uci, counts]) => ({ uci, counts, games: gamesOf(counts) }))
-        .filter((entry) => entry.games > 0)
-        .sort((a, b) => b.games - a.games);
-      if (runId !== this.runId) return;
-      const shown = moves.slice(0, EXPLORER_MOVES);
-      const rest = moves.slice(EXPLORER_MOVES);
-      const others = rest.length ? aggregateMoves(rest) : null;
-      const ucis = shown.map((entry) => entry.uci);
-      const scoreKey = `${this.settings.quality}|${ucis.join(' ')}|${this.fen}`;
-      const cachedScores = this.explorerScores.get(scoreKey) ?? null;
-      this.explorerView = { state: 'done', fen: this.fen, moves: shown, others, total: db.total, source: this.explorerSource, engineScores: cachedScores, errors: [] };
-      if (!this.settings.explorerScores) this.engine?.cancel();
-      else if (!cachedScores) this.scoreExplorer(runId, scoreKey, ucis);
-    } catch (error) {
-      if (runId !== this.runId) return;
-      const message = userFacingError(MSG_EXPLORER_FAILED, error);
-      this.explorerView = { state: 'error', fen: this.fen, moves: [], total: 0, source: this.explorerSource, message, errors: [message] };
-    }
-    this.render();
-    this.autoRefineExplorer();
-  }
-
-  triedFor(scores) {
-    if (!this.explorerRefineTried.has(scores)) this.explorerRefineTried.set(scores, new Set());
-    return this.explorerRefineTried.get(scores);
-  }
-
-  // Searches alone, one at a time, the first shown move that has no exact score.
-  // Each move is tried once per position, so a search that finds no exact score
-  // is not repeated.
-  autoRefineExplorer() {
-    const view = this.explorerView;
-    if (!this.settings.explorerScores || !view || view.state !== 'done' || !view.engineScores || this.explorerRefining) return;
-    const tried = this.triedFor(view.engineScores);
-    const next = view.moves.find((entry) => !tried.has(entry.uci) && !view.engineScores.has(entry.uci));
-    if (next) this.refineExplorerMove(next.uci);
-  }
-
-  // Scores the explorer's moves with Stockfish in the background. The engine
-  // budget comes from the quality setting. Finished scores are cached per position.
-  async scoreExplorer(runId, scoreKey, ucis) {
-    const fen = this.fen;
-    try {
-      this.engine ??= new StockfishEngine();
-      await this.engine.ready;
-      const result = await this.engine.analyze({
-        fen,
-        multiPV: ucis.length,
-        nodes: QUALITY_LEVELS[this.settings.quality].nodes * ucis.length,
-        searchMoves: ucis,
-      });
-      if (runId !== this.runId || this.mode !== 'explorer' || !this.explorerView) return;
-      if (result.error || result.cancelled) throw new Error(result.error?.message ?? 'cancelled');
-      const scores = new Map();
-      for (const line of result.lines) {
-        // Only exact scores are kept; a bound is not shown and not searched further.
-        if (line.pv[0] && !line.bound) scores.set(line.pv[0], { score: line.score });
-      }
-      this.explorerScores.delete(scoreKey);
-      this.explorerScores.set(scoreKey, scores);
-      while (this.explorerScores.size > CACHE_SIZE) {
-        this.explorerScores.delete(this.explorerScores.keys().next().value);
-      }
-      this.explorerView = { ...this.explorerView, engineScores: scores };
-      this.render();
-      this.autoRefineExplorer();
-    } catch {
-      if (runId !== this.runId || !this.explorerView) return;
-      this.explorerView = { ...this.explorerView, engineScores: new Map() };
-      this.render();
-    }
-  }
-
-  // Searches one move alone to get an exact score. The result is written into the
-  // cached score map of the current position, so it stays after re-rendering.
-  async refineExplorerMove(uci) {
-    const view = this.explorerView;
-    if (!view || view.state !== 'done' || !view.engineScores || this.explorerRefining) return;
-    const runId = this.runId;
-    const fen = this.fen;
-    const scores = view.engineScores;
-    this.explorerRefining = uci;
-    this.triedFor(scores).add(uci);
-    this.render();
-    let exact = null;
-    try {
-      this.engine ??= new StockfishEngine();
-      await this.engine.ready;
-      const result = await this.engine.analyze({
-        fen,
-        multiPV: 1,
-        nodes: QUALITY_LEVELS[this.settings.quality].nodes * EXACT_REFINE_FACTOR,
-        searchMoves: [uci],
-        onUpdate: (lines) => {
-          for (const line of lines) {
-            if (line.pv[0] === uci && !line.bound) exact = line.score;
-          }
-        },
-      });
-      const last = result.lines[0];
-      if (last && last.pv[0] === uci && !last.bound) exact = last.score;
-    } catch {
-      exact = null;
-    }
-    this.explorerRefining = null;
-    if (runId !== this.runId || fen !== this.fen) return;
-    if (exact) scores.set(uci, { score: exact });
-    this.render();
-    this.autoRefineExplorer();
-  }
-
-  // Button and listbox dropdown shared by the Database view's tempo and time-range
-  // controls. onPick(value) returns false to keep the current choice. onButtonClick()
-  // returns true when it handled the click itself instead of opening the list.
-  buildExplorerDropdown({ key, className, ariaLabel, options, selected, label, onPick, onButtonClick = null, onOutsideClick = null }) {
-    const wrap = el('div', `${className} eval-dropdown`);
-    const button = el('button', 'eval-dd-btn');
-    button.type = 'button';
-    button.setAttribute('aria-haspopup', 'listbox');
-    button.setAttribute('aria-expanded', 'false');
-    const buttonLabel = el('span', '', label);
-    const arrow = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-    arrow.setAttribute('viewBox', '0 0 24 24');
-    arrow.setAttribute('aria-hidden', 'true');
-    const arrowPath = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-    arrowPath.setAttribute('fill', 'none');
-    arrowPath.setAttribute('stroke', 'currentColor');
-    arrowPath.setAttribute('stroke-width', '2');
-    arrowPath.setAttribute('stroke-linecap', 'round');
-    arrowPath.setAttribute('stroke-linejoin', 'round');
-    arrowPath.setAttribute('d', 'M6 9l6 6 6-6');
-    arrow.append(arrowPath);
-    button.append(buttonLabel, arrow);
-
-    const list = el('ul', 'eval-dd-list');
-    list.setAttribute('role', 'listbox');
-    list.setAttribute('aria-label', ariaLabel);
-    list.hidden = true;
-    // Clicks inside wrap (including the range picker popover) are not outside clicks.
-    const dropdown = createDropdown({ button, menu: list, container: wrap, onOutsideClick, onButtonClick });
-    const items = options.map((option) => {
-      const item = el('li', 'eval-dd-item', option.label);
-      item.setAttribute('role', 'option');
-      item.dataset.value = option.value;
-      if (option.value === selected) item.classList.add('selected');
-      item.addEventListener('click', (event) => {
-        event.stopPropagation();
-        dropdown.close();
-        if (onPick(option.value) === false) return;
-        buttonLabel.textContent = option.label;
-        items.forEach((entry) => entry.classList.toggle('selected', entry.dataset.value === option.value));
-      });
-      return item;
-    });
-    list.append(...items);
-
-    // One dropdown per key; the previous render's document listener is removed.
-    this._explorerDropdowns ??= new Map();
-    this._explorerDropdowns.get(key)?.destroy();
-    this._explorerDropdowns.set(key, dropdown);
-
-    wrap.append(button, list);
-    return { wrap, button, buttonLabel };
+  runExplorer() {
+    this.explorer.run();
   }
 
   renderExplorer() {
-    this.body.replaceChildren();
-    // source switch
-    const srcContainer = el('div', 'eval-seg');
-    this.explorerSourceGroup = segmentedGroup(
-      srcContainer,
-      [
-        { value: 'masters', label: 'Masters' },
-        { value: 'lichess', label: 'Lichess' },
-      ],
-      (value) => { this.explorerSource = value; this.runExplorer(); },
-    );
-    this.explorerSourceGroup.setValue(this.explorerSource);
-    const srcWrap = el('div', 'eval-explorer-source');
-    const mastersView = this.explorerSource === 'masters';
-    const tempoOptions = [{ value: 'all', label: 'Any tempo' }, ...SPEEDS];
-    const speedLabel = (value) => tempoOptions.find((option) => option.value === value)?.label ?? 'Any tempo';
-    const tempo = this.buildExplorerDropdown({
-      key: 'tempo',
-      className: 'eval-explorer-tempo',
-      ariaLabel: 'Lichess game tempo',
-      options: tempoOptions,
-      selected: this.explorerLichessSpeed,
-      label: speedLabel(this.explorerLichessSpeed),
-      onPick: (value) => this.setExplorerLichessSpeed(value),
-    });
-    tempo.wrap.classList.toggle('is-disabled', mastersView);
-    tempo.button.disabled = mastersView;
-    tempo.buttonLabel.textContent = mastersView ? '(Classical only)' : speedLabel(this.explorerLichessSpeed);
-
-    // Time range: the Custom picker is a popover of two year selects inside the dropdown.
-    const nowYear = new Date().getFullYear();
-    const yearSelect = (label) => {
-      const select = el('select', 'eval-range-select');
-      select.setAttribute('aria-label', label);
-      for (let year = EXPLORER_FIRST_YEAR; year <= nowYear; year++) {
-        const option = el('option', '', String(year));
-        option.value = String(year);
-        select.append(option);
-      }
-      return select;
-    };
-    const fromSelect = yearSelect('From year');
-    const toSelect = yearSelect('To year');
-    const rangePop = el('div', 'eval-range-pop');
-    rangePop.hidden = true;
-    rangePop.setAttribute('role', 'dialog');
-    rangePop.setAttribute('aria-label', 'Custom year range');
-    const closeRangePicker = () => { rangePop.hidden = true; };
-    const openRangePicker = () => {
-      const current = this.explorerRange.value === 'custom'
-        ? this.explorerRange
-        : { from: nowYear - 10, to: nowYear };
-      fromSelect.value = String(current.from);
-      toSelect.value = String(current.to);
-      rangePop.hidden = false;
-    };
-    fromSelect.addEventListener('change', () => {
-      if (Number(fromSelect.value) > Number(toSelect.value)) toSelect.value = fromSelect.value;
-    });
-    toSelect.addEventListener('change', () => {
-      if (Number(toSelect.value) < Number(fromSelect.value)) fromSelect.value = toSelect.value;
-    });
-    const applyBtn = el('button', 'eval-range-apply', 'Apply');
-    applyBtn.type = 'button';
-    applyBtn.addEventListener('click', () => {
-      this.setExplorerRange({ value: 'custom', from: Number(fromSelect.value), to: Number(toSelect.value) });
-    });
-    const cancelBtn = el('button', 'eval-range-cancel', 'Cancel');
-    cancelBtn.type = 'button';
-    cancelBtn.addEventListener('click', closeRangePicker);
-    const rangeRow = el('div', 'eval-range-row');
-    rangeRow.append(fromSelect, el('span', 'eval-range-sep', '–'), toSelect);
-    const rangeActions = el('div', 'eval-range-actions');
-    rangeActions.append(cancelBtn, applyBtn);
-    rangePop.append(rangeRow, rangeActions);
-    const range = this.buildExplorerDropdown({
-      key: 'range',
-      className: 'eval-explorer-range',
-      ariaLabel: 'Games from years',
-      options: EXPLORER_RANGE_PRESETS,
-      selected: this.explorerRange.value,
-      label: this.explorerRangeLabel(),
-      onPick: (value) => {
-        if (value === 'custom') {
-          openRangePicker();
-          return false;
-        }
-        this.setExplorerRange({ value });
-      },
-      // With Custom active, the label itself opens the year picker.
-      onButtonClick: () => {
-        if (this.explorerRange.value !== 'custom') return false;
-        openRangePicker();
-        return true;
-      },
-      onOutsideClick: closeRangePicker,
-    });
-    range.wrap.append(rangePop);
-
-    srcWrap.append(srcContainer, tempo.wrap, range.wrap);
-    this.body.append(srcWrap);
-
-    const view = this.explorerView;
-    if (!view || view.state === 'loading') {
-      const showScores = this.settings.explorerScores;
-      // Reserve the header and the full set of move slots up front, so the
-      // layout does not shift when the database response arrives.
-      const header = el('div', 'eval-columns');
-      header.setAttribute('aria-hidden', 'true');
-      const label = (text) => el('span', 'eval-col-label', text);
-      const spans = [el('span', 'eval-col eval-col-move')];
-      if (showScores) spans.push(el('span', 'eval-col eval-col-score'));
-      spans.push(el('span', 'eval-col eval-col-wdl'), el('span', 'eval-col eval-col-circles'));
-      header.append(...spans);
-      if (showScores) header.querySelector('.eval-col-score').append(label('Score'));
-      header.querySelector('.eval-col-wdl').append(label('Chances'));
-      header.querySelector('.eval-col-circles').append(label('Play rate'));
-      this.body.append(header);
-
-      for (let i = 0; i < EXPLORER_MOVES; i += 1) {
-        const row = el('div', 'eval-line eval-line-pending');
-        row.setAttribute('aria-hidden', 'true');
-        const primary = el('div', 'eval-primary');
-        primary.append(el('span', 'eval-skeleton eval-skeleton-move'));
-        if (showScores) {
-          const scoreWrap = el('span', 'eval-score-wrap');
-          scoreWrap.append(el('span', 'eval-skeleton eval-skeleton-score'), el('span', 'eval-source-slot'));
-          primary.append(scoreWrap);
-        }
-        primary.append(placeholderWdl());
-        const circlesPair = el('div', 'eval-circles-pair');
-        const circlesWrap = el('div', 'eval-circles-wrap');
-        circlesWrap.append(el('span', 'eval-skeleton eval-skeleton-circles'), el('span', 'eval-source-slot'));
-        circlesPair.append(circlesWrap, el('span', 'eval-games-count', '\u00A0'));
-        primary.append(circlesPair);
-        row.append(primary, this.buildContinuationPlaceholder());
-        this.body.append(row);
-      }
-      return;
-    }
-    if (view.state === 'error') {
-      this.body.append(el('p', 'eval-empty eval-error', view.message));
-      return;
-    }
-    if (!view.moves.length) {
-      this.body.append(el('p', 'eval-empty', 'Position not found'));
-      return;
-    }
-    // header
-    const header = el('div', 'eval-columns');
-    header.setAttribute('aria-hidden', 'true');
-    const label = (text) => el('span', 'eval-col-label', text);
-    const showScores = this.settings.explorerScores;
-    const spans = [el('span', 'eval-col eval-col-move')];
-    if (showScores) spans.push(el('span', 'eval-col eval-col-score'));
-    spans.push(el('span', 'eval-col eval-col-wdl'), el('span', 'eval-col eval-col-circles'));
-    header.append(...spans);
-    if (showScores) header.querySelector('.eval-col-score').append(label('Score'));
-    header.querySelector('.eval-col-wdl').append(label('Chances'));
-    header.querySelector('.eval-col-circles').append(label('Play rate'));
-    this.body.append(header);
-
-    const total = view.total || view.moves.reduce((s, m) => s + m.games, 0);
-    const topShare = Math.max(0, ...view.moves.map((m) => m.games / (total || 1)));
-    const scores = view.engineScores ?? new Map();
-    const bestScore = [...scores.values()].reduce((best, entry) => {
-      return (!best || (scoreToCp(entry.score) ?? -Infinity) > (scoreToCp(best) ?? -Infinity)) ? entry.score : best;
-    }, null);
-    const rows = view.others ? [...view.moves, view.others] : view.moves;
-    rows.forEach((entry) => {
-      const row = el('div', 'eval-line');
-      const sc = entry.uci ? scores.get(entry.uci) : null;
-      if (sc && bestScore) {
-        const band = lossBand(lossForLine(bestScore, sc.score));
-        row.style.setProperty('--eval-tint', `var(--glyph-tint-${band.tint})`);
-      }
-      const uci = entry.uci;
-      const san = uciToSan(this.fen, uci);
-      const moveEl = el('span', 'eval-move');
-      const text = el('span', 'eval-move-text', uci ? (san ?? '—') : 'other');
-      moveEl.append(text);
-      const afterFirst = uci ? applyUci(this.fen, uci) : null;
-      if (afterFirst) {
-        this.bindPreview(text, afterFirst);
-        text.classList.add('eval-move-clickable');
-        text.dataset.pick = uci;
-      }
-      // Chances and play rate use the same cells as the Engine Lines view.
-      const dbName = view.source === 'masters' ? 'Masters' : 'Lichess';
-      const chancesEntry = { wdl: databaseWdl(entry.counts, sideToMoveOfFen(this.fen)), source: view.source, games: entry.games };
-      const wdlWrap = this.buildWdl(this.fen, { moves: [chancesEntry] }, chancesEntry, dbName);
-      const prob = entry.games / (total || 1);
-      const circlesWrap = this.buildCircles({ topProbability: topShare }, { probability: prob, games: entry.games }, true, dbName);
-      const circlesPair = el('div', 'eval-circles-pair');
-      const games = entry.games;
-      const gamesText = formatGameCount(games);
-      circlesPair.append(circlesWrap, el('span', 'eval-games-count', gamesText));
-
-      const scoreWrap = el('span', 'eval-score-wrap');
-      const scoreEntry = view.engineScores?.get(uci);
-      const scoreVal = scoreEntry?.score;
-      if (!uci) {
-        // The "Other moves" row has no score.
-      } else if (scoreVal) {
-        scoreWrap.append(el('span', 'eval-score', formatScore(scoreVal, sideToMoveOfFen(this.fen))));
-      } else if (view.engineScores === null || (this.explorerRefining === uci) || !this.explorerRefineTried.get(view.engineScores)?.has(uci)) {
-        // Waiting for the score: the batch search or the automatic single-move search.
-        scoreWrap.append(el('span', 'eval-skeleton eval-skeleton-score'), el('span', 'eval-source-slot'));
-      } else {
-        // The single-move search found no exact score.
-        scoreWrap.append(el('span', 'eval-empty-inline', '—'));
-      }
-      const primary = el('div', 'eval-primary');
-      primary.append(moveEl);
-      if (showScores) primary.append(scoreWrap);
-      primary.append(wdlWrap, circlesPair);
-      row.append(primary);
-      row.append(this.buildContinuationPlaceholder());
-      this.body.append(row);
-    });
+    this.explorer.render();
   }
 
   buildContinuationPlaceholder() {
