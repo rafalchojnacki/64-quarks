@@ -312,7 +312,7 @@ export function createEvaluationSummary({
       scoreWrapCell.append(el('span', 'eval-skeleton eval-skeleton-score'), el('span', 'eval-source-slot'));
     } else if (view.score) {
       scoreWrapCell.append(el('span', 'eval-score', formatScore(view.score, sideToMoveOfFen(view.fen))));
-      scoreWrapCell.append(scoreSourceSlot('engine'));
+      scoreWrapCell.append(scoreSourceSlot());
     } else {
       scoreWrapCell.append(el('span', 'eval-empty-inline', '—'));
     }

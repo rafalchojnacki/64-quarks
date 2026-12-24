@@ -1,4 +1,3 @@
-import { StockfishEngine } from './stockfish.js';
 import { loadMaia, MAIA_MODEL_URL, scoreMoves } from './maia.js';
 import { DSC_MASTERS_QUERY, DSC_MODEL_URL, loadDsc, predictDsc } from './dsc.js';
 import { el } from '../ui.js';
@@ -118,7 +117,7 @@ function columnValues({ fen, lines, peer, masters, maia, dsc }) {
   });
 
   const mastersShare = (uci) => gamesOf(masters.moves.get(uci)) / masters.total;
-  const mastersMoves = lines.map((line, index) => {
+  const mastersMoves = lines.map((line) => {
     const uci = line.pv[0];
     if (masters && hasMasters(uci)) {
       return { source: 'masters', probability: mastersShare(uci), games: gamesOf(masters.moves.get(uci)) };
@@ -386,7 +385,6 @@ export function createEngineLines({
     // Masters chances fall back to Maia WDL when the masters DB is missing a move.
     if (chancesView === 'masters' && needMasters) needPeerWdl = true;
     const needPeerProb = (playRateView === 'peers' || playRateView === 'both') && needPeerDbMissing;
-    const needMastersProb = false;
     const needDscProb = (playRateView === 'masters' || playRateView === 'both') && needMasters;
 
     let maia = null;
@@ -414,8 +412,8 @@ export function createEngineLines({
       const isCached = async (url, cacheName) => {
         if (typeof caches === 'undefined') return false;
         try {
-          const cache = await caches.open(cacheName);
-          return Boolean(await cache.match(url));
+          const browserCache = await caches.open(cacheName);
+          return Boolean(await browserCache.match(url));
         } catch {
           return false;
         }
@@ -659,7 +657,7 @@ export function createEngineLines({
     primary.append(moveEl);
     const scoreWrap = el('span', 'eval-score-wrap');
     scoreWrap.append(el('span', 'eval-score', formatScore(line.score, sideToMoveOfFen(fen))));
-    scoreWrap.append(scoreSourceSlot(line.scoreSource || 'engine'));
+    scoreWrap.append(scoreSourceSlot());
     primary.append(scoreWrap);
 
     if (settings.chancesView !== 'off') {

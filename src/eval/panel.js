@@ -40,7 +40,7 @@ function analysisProgressElement(fraction) {
 // place. "D" marks a value from the database, "E" one estimated by Maia3 (used
 // when the database had too few games). Empty when no value exists.
 // The tooltip is a custom one (see showTip).
-function sourceSlot(source, databaseName, games = null, hasToken = true) {
+function sourceSlot() {
   // No source indicators remain after removing Evaluation reference data and
   // database-backed evaluation; keep an empty fixed-width slot for alignment.
   return el('span', 'eval-source-slot');
@@ -462,10 +462,9 @@ export class EvalPanel {
   // column is the column value ({ source, topProbability }); entry is this line's value.
   buildCircles(column, entry, complete, databaseName = 'Masters') {
     if (!complete) return placeholderCircles();
-    const hasToken = Boolean(this.settings.token);
     const wrap = el('div', 'eval-circles-wrap');
     const circles = el('span', 'eval-circles');
-    wrap.append(circles, sourceSlot(entry?.source, databaseName, entry?.games, hasToken));
+    wrap.append(circles, sourceSlot());
     // A zero probability means the move has no games in the database (for DB
     // entries) or Maia estimated it as never played. Null/undefined means
     // no value exists at all, which is shown as a dash instead of circles.
@@ -488,11 +487,10 @@ export class EvalPanel {
   }
 
   // column is the chances column value ({ source, moves }); entry is this line's value.
-  buildWdl(fen, column, entry, databaseName = 'Lichess') {
+  buildWdl(fen, column, entry) {
     const wrap = el('div', 'eval-wdl-wrap');
-    const hasToken = Boolean(this.settings.token);
     if (!entry || !entry.wdl) {
-      wrap.append(el('div', 'eval-empty-inline', '—'), sourceSlot(entry?.source, databaseName, entry?.games, hasToken));
+      wrap.append(el('div', 'eval-empty-inline', '—'), sourceSlot());
       return wrap;
     }
     const mover = sideToMoveOfFen(fen);
@@ -515,7 +513,7 @@ export class EvalPanel {
       }
       bar.append(segment);
     }
-    wrap.append(bar, sourceSlot(entry?.source, databaseName, entry?.games, hasToken));
+    wrap.append(bar, sourceSlot());
     return wrap;
   }
 }

@@ -17,7 +17,7 @@ export function userFacingError(userMessage, error) {
 
 // Indicator for the Score column  T when the score comes from the tablebase,
 // E when it comes from the engine evaluation.
-export function scoreSourceSlot(source) {
+export function scoreSourceSlot() {
   // No score-source indicators remain; keep an empty fixed-width slot.
   return el('span', 'eval-source-slot');
 }

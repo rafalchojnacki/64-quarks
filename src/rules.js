@@ -5,7 +5,7 @@
 import { Chess, castlingSide } from 'chessops/chess';
 import { parseFen, makeFen } from 'chessops/fen';
 import { makeSan, parseSan } from 'chessops/san';
-import { makeSquare, parseSquare } from 'chessops/util';
+import { makeSquare } from 'chessops/util';
 import { materialOf } from './material.js';
 
 const PROMOTION_ROLES = { q: 'queen', r: 'rook', b: 'bishop', n: 'knight' };
@@ -84,7 +84,8 @@ export function playLegal(pos, { from, to, promotion = null }) {
   );
   if (!candidate) return null;
   pos.play(candidate.internal);
-  const { internal: _internal, ...record } = candidate;
+  const record = { ...candidate };
+  delete record.internal;
   return record;
 }
 

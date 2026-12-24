@@ -142,7 +142,7 @@ export async function loadDsc(onStatus) {
             });
             return session;
           }
-        } catch (error) {
+        } catch {
           // Fall through to a network fetch.
         }
       }
@@ -222,7 +222,7 @@ export async function predictDsc({
 }) {
   const session = await loadDsc();
   const ort = await import('onnxruntime-web');
-  const { legal, indexToUci, whiteToMove } = legalData(fen);
+  const { legal, indexToUci } = legalData(fen);
   const tokens = encodePosition(fen);
   const tc = TIME_CONTROL_CODES[timeControl] ?? 4;
   const rsys = RATING_SYSTEM_CODES[ratingSystem] ?? 1;

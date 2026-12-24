@@ -106,7 +106,7 @@ let selectionMainChildId = null;
 let selectedChildId = null;
 let pendingPromotion = null;
 let pendingConfirm = null;
-let importOverrideConfirmed = false;// How the move list shows moves: 'inline', 'columns' or 'mixed'.
+// How the move list shows moves: 'inline', 'columns' or 'mixed'.
 let moveLayout = loadMoveLayout();
 const moveListView = createMoveList({
   elements: { moveList, moveSelector },
@@ -176,12 +176,6 @@ const ground = Chessground(boardEl, {
   selectable: { enabled: true },
   animation: { enabled: true, duration: 200 },
 });
-
-function span(text) {
-  const el = document.createElement('span');
-  el.textContent = text;
-  return el;
-}
 
 function setTurn(turn) {
   moveIndicator.classList.toggle('turn-white', turn === 'w');
@@ -953,7 +947,7 @@ const metaPanel = createMetaPanel({
   getMetadata: () => tree.root?.metadata || {},
 });
 
-const settingsDropdown = createDropdown({
+createDropdown({
   button: settingsToggle,
   menu: settingsMenu,
   onOpen: () => {
@@ -965,10 +959,6 @@ const settingsDropdown = createDropdown({
     settingsToggle.title = 'Settings';
   },
 });
-
-function closeSettings() {
-  settingsDropdown.close();
-}
 
 // Collapsible, accordion-style groups inside the settings menu.
 // No group is expanded by default; expanding one collapses the others.

@@ -184,7 +184,7 @@ export function createSettingsMenu({ elements: { doc = document } = {}, getSetti
       updateTokenButtons();
     }
     // Fetch the account behind the token so the connected username can be shown.
-    let username = '';
+    let username;
     try {
       username = await fetchLichessAccount(token);
     } catch (error) {
@@ -194,7 +194,7 @@ export function createSettingsMenu({ elements: { doc = document } = {}, getSetti
       sync();
       return;
     }
-    let ratings = null;
+    let ratings;
     try {
       ratings = await fetchLichessRatings(token);
     } catch {

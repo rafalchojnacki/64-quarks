@@ -153,10 +153,10 @@ export async function scoreMoves({ fen, moves, rating, ratings, probabilities = 
     : null;
 
   const results = moves.map((move) => {
-    const probabilities = valid.map((position) => position.moves.get(move.uci) ?? 0);
+    const moveProbabilities = valid.map((position) => position.moves.get(move.uci) ?? 0);
     const peerProbabilities = validPeer.map((position) => position.moves.get(move.uci) ?? 0);
     return {
-      probability: probabilities.length ? average(probabilities) : null,
+      probability: moveProbabilities.length ? average(moveProbabilities) : null,
       peerProbability: peerProbabilities.length ? average(peerProbabilities) : null,
       wdl: null,
     };
