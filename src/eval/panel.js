@@ -1893,15 +1893,18 @@ export class EvalPanel {
     // Keep placeholders only in the table (the score/peer-chances row above);
     // the opening name and peer stats appear once the data is available.
     // The starting position shows no summary lines.
+    // The three line slots are always rendered, so the card keeps its height
+    // while data arrives and the move list below does not move.
     const isInitial = view.fen.split(' ').slice(0, 4).join(' ') === INITIAL_POSITION;
-    if (!loading && !isInitial && view.opening?.name) {
-      card.append(el('p', 'eval-summary-line', `${view.opening.name}${view.opening.eco ? ` (${view.opening.eco})` : ''}`));
-    }
-    if (!loading && !isInitial && view.pawnStructure) {
-      card.append(el('p', 'eval-summary-line', view.pawnStructure));
-    }
+    const showLines = !loading && !isInitial;
+    const openingText =
+      showLines && view.opening?.name
+        ? `${view.opening.name}${view.opening.eco ? ` (${view.opening.eco})` : ''}`
+        : '';
+    const pawnText = showLines && view.pawnStructure ? view.pawnStructure : '';
 
-    if (!loading && !isInitial && view.peerStats?.games) {
+    let peerText = '';
+    if (showLines && view.peerStats?.games) {
       const games = view.peerStats.games;
       const gamesText =
         games > 999999
@@ -1912,8 +1915,20 @@ export class EvalPanel {
       const ratingText = view.peerStats.averageRating
         ? `, average rating ${Math.round(view.peerStats.averageRating)}`
         : '';
-      card.append(el('p', 'eval-summary-line', `${gamesText} peer ${games === 1 ? 'game' : 'games'}${ratingText}`));
+      peerText = `${gamesText} peer ${games === 1 ? 'game' : 'games'}${ratingText}`;
     }
+
+    // Empty lines are skipped so no gap appears between filled ones; the
+    // block's min-height keeps the reserved height at the bottom instead.
+    const lines = el('div', 'eval-summary-lines');
+    for (const text of [openingText, pawnText, peerText]) {
+      if (!text) continue;
+      const line = el('p', 'eval-summary-line', text);
+      // Long lines are cut to one row, so the full text is shown on hover.
+      line.title = text;
+      lines.append(line);
+    }
+    card.append(lines);
 
     for (const message of view.errors ?? []) {
       if (message && !this.hiddenErrors.has(message)) card.append(this.errorLine(message));
@@ -1945,7 +1960,10 @@ export class EvalPanel {
     if (this.toggle) this.toggle.checked = this.enabled;
     // Collapse the section to its header while analysis is off.
     this.section.classList.toggle('collapsed', this.mode === 'off');
-    setSplitEnabled(this.enabled);
+    // Summary fits its content, so the section is not user-resizable in that mode.
+    const sized = this.mode !== 'evaluationSummary';
+    this.section.classList.toggle('auto-height', !sized);
+    setSplitEnabled(this.enabled && sized);
     this.settingsBtn?.setAttribute('aria-pressed', String(this.settingsMenu ? !this.settingsMenu.hidden : false));
     this.body.replaceChildren();
 

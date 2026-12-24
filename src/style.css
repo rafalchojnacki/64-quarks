@@ -3268,9 +3268,23 @@ main.strips-off .player-strip {
   font-family: "Geist Sans", sans-serif;
 }
 
+/* The summary lines sit together, without the card's gap between them.
+   Three one-line rows are reserved, so the card keeps its height. */
+.eval-summary-lines {
+  display: flex;
+  flex-direction: column;
+  min-height: 54px;
+}
+
+/* Fixed one-line slots, so the card height does not change as data arrives. */
 .eval-summary-line {
   margin: 0;
   padding: 0 8px;
+  min-height: 18px;
+  line-height: 18px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
   font-family: "Geist Sans", sans-serif;
   font-size: 13px;
   color: var(--text-dim);
@@ -4130,6 +4144,12 @@ main.strips-off .player-strip {
 
 .analysis-section.collapsed .analysis-panel-body {
   display: none;
+}
+
+/* Summary: Evaluation is sized to its content, not by the divider */
+.analysis-section.auto-height {
+  flex: none !important;
+  height: auto;
 }
 
 /* Evaluation off: the divider stays as a plain line, without drag or hover. */
