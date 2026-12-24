@@ -1,0 +1,234 @@
+/* Side panel: action buttons, More menu, analysis and movies sections */
+
+.side-info-panel {
+  position: relative;
+  isolation: isolate;
+  width: var(--side-panel-width);
+  /* Full viewport height, centered on the row. The negative margins cancel
+     the height so the panel never changes the row size (board stays put). */
+  height: 100vh;
+  height: 100dvh;
+  margin-block: -50vh;
+  margin-block: -50dvh;
+  align-self: center;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  overflow: visible;
+  padding: 0 16px;
+  border: none;
+  border-radius: 0;
+  font-family: "Geist Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+/* Frosted background behind the side panel. Solid in the middle, fading out
+   at the top and bottom edges. */
+.side-panel-bg {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: var(--panel-bg, var(--glass-bg));
+  -webkit-backdrop-filter: blur(16px) saturate(140%);
+  backdrop-filter: blur(16px) saturate(140%);
+  mask-image: linear-gradient(to bottom, transparent 0, black 120px, black calc(100% - 120px), transparent 100%);
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0, black 120px, black calc(100% - 120px), transparent 100%);
+}
+
+.side-inner-panel {
+  /* Inset of the divider line and the Import/Clear row from the panel edges. */
+  --sidebar-inset: 12px;
+  position: relative;
+  flex: none;
+  width: 100%;
+  height: var(--frame-size);
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  border: none;
+}
+
+.movies-panel-footer {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.panel-action-buttons {
+  margin-left: auto;
+}
+
+.panel-action-buttons #clear-annotations-btn {
+  margin-right: 16px;
+}
+
+/* Import and Settings, right-aligned above the evaluation panel. */
+.side-actions {
+  position: absolute;
+  left: var(--sidebar-inset);
+  right: var(--sidebar-inset);
+  bottom: 100%;
+  margin-bottom: 20px;
+  display: flex;
+  justify-content: flex-start;
+  gap: 6px;
+}
+
+/* Keep Settings on the right edge of the row; Import stays left. */
+.side-actions .settings-widget {
+  margin-left: auto;
+}
+
+.side-actions #games-btn,
+.side-actions #import-btn {
+  padding-left: 0;
+}
+
+/* Text-and-icon buttons without border or background. */
+.side-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 12px;
+  font-size: 13px;
+  color: var(--text-main);
+  background: none;
+  border: none;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.side-action svg {
+  width: 18px;
+  height: 18px;
+  display: block;
+}
+
+.side-action:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+/* More dropdown next to Import, opening downward below the button. */
+.more-widget {
+  position: relative;
+}
+
+.side-action .more-caret {
+  width: 10px;
+  height: 10px;
+  transition: transform 0.15s ease;
+}
+
+/* Closed: a plain text button. Open: the button takes the panel's glass surface and
+   border and becomes the top of one continuous dropdown (see .more-menu). */
+.side-actions #more-btn {
+  padding-right: 10px;
+  border: 1px solid transparent;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.side-actions #more-btn:hover,
+.side-actions #more-btn:focus-visible {
+  background: var(--hover-bg);
+}
+
+.side-actions #more-btn[aria-expanded="true"] {
+  position: relative;
+  z-index: 31;
+  background: var(--glass-bg-strong);
+  border-color: var(--glass-border);
+  border-bottom-color: transparent;
+  border-radius: 12px 12px 0 0;
+  -webkit-backdrop-filter: blur(20px) saturate(150%);
+  backdrop-filter: blur(20px) saturate(150%);
+}
+
+.side-actions #more-btn[aria-expanded="true"] .more-caret {
+  transform: rotate(180deg);
+}
+
+/* The panel hangs directly from the open button: same surface, border and blur,
+   with the seam at the button's bottom edge, so the two form one dropdown. */
+.more-menu {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  z-index: 30;
+  min-width: 190px;
+  padding: 6px;
+  background: var(--glass-bg-strong);
+  border: 1px solid var(--glass-border);
+  border-top: none;
+  border-radius: 0 0 12px 12px;
+  -webkit-backdrop-filter: blur(20px) saturate(150%);
+  backdrop-filter: blur(20px) saturate(150%);
+  box-shadow:
+    inset 0 1px 0 var(--glass-highlight),
+    0 24px 60px -20px rgba(0, 0, 0, 0.85);
+}
+
+.more-menu button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 7px 9px;
+  font-size: 13px;
+  color: var(--text-main);
+  text-align: left;
+  background: none;
+  border: none;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.more-menu button:hover:not(:disabled) {
+  background: var(--hover-bg);
+}
+
+.more-menu button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.more-menu svg {
+  width: 16px;
+  height: 16px;
+  flex: none;
+}
+
+.analysis-section {
+  flex: none;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.movies-section {
+  position: relative;
+  flex: 1 1 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: visible;
+}
+
+.movies-panel-footer {
+  flex: none;
+  padding: 6px;
+}
+
+.movies-panel-body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 10px 12px;
+}
+

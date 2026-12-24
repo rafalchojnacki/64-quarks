@@ -1,0 +1,16 @@
+/* Entry point for the app stylesheet. The imports keep the original order of
+   src/style.css, which the cascade depends on. Add new parts in the same place. */
+@import './base.css';
+@import './layout.css';
+@import './meta-panel.css';
+@import './side-panel.css';
+@import './move-list.css';
+@import './dialogs.css';
+@import './share-dialog.css';
+@import './board-frame.css';
+@import './settings.css';
+@import './timer.css';
+@import './board.css';
+@import './eval-panel.css';
+@import './eval-rows.css';
+@import './sidebar-split.css';

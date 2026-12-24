@@ -1,0 +1,92 @@
+/* Layout: brand watermark, main grid, FEN panel, board area */
+
+.brand-watermark {
+  position: absolute;
+  top: calc(var(--strip-space) + var(--frame-size) - var(--frame-pad) - var(--frame-coord) - var(--frame-gap));
+  right: calc(100% + 16px);
+  transform: rotate(90deg);
+  transform-origin: top right;
+  white-space: nowrap;
+  z-index: 2;
+  pointer-events: none;
+  user-select: none;
+  color: var(--text-main);
+  opacity: 0.1;
+  font-family: "Geist Mono", ui-monospace, monospace;
+  font-size: clamp(18px, 2vw, 32px);
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: -0.06em;
+}
+
+.brand-watermark span {
+  display: block;
+  transform: rotate(180deg);
+}
+
+main {
+  position: relative;
+  z-index: 1;
+  --board-size: min(74vmin, 600px);
+  --frame-pad: 14px;
+  --frame-gap: 8px;
+  --frame-coord: 1.4rem;
+  --frame-extra: calc(2 * var(--frame-pad) + 2 * var(--frame-gap) + 2 * var(--frame-coord));
+  --frame-size: calc(var(--board-size) + var(--frame-extra));
+  /* Height of a player strip plus the gap to the board. Zero when strips are off. */
+  --strip-h: 1.9rem;
+  --strip-space: calc(var(--strip-h) + var(--board-column-gap));
+  --fen-row-height: 40px;
+  --board-column-gap: 12px;
+  --board-panel-gap: 36px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 18px;
+  padding: 24px;
+}
+
+.fen-panel {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  width: var(--frame-size);
+  max-width: 100%;
+  align-self: stretch;
+}
+
+.fen-row {
+  display: flex;
+  gap: 8px;
+  width: 100%;
+  height: var(--fen-row-height);
+}
+
+.board-area {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 18px;
+}
+
+.board-and-panel {
+  --right-eff: calc(var(--side-panel-width) + var(--board-panel-gap));
+  --left-eff: calc(var(--meta-panel-width) + var(--board-panel-gap));
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: var(--board-panel-gap);
+  /* Keep the board on the viewport centre line. The offset balances the left
+     (game information) and right (side) panels. Once the pair would extend
+     beyond the page edge, shift it only as far as needed to keep it in view. */
+  left: min(
+    calc((var(--right-eff) - var(--left-eff)) / 2),
+    calc(50vw - (var(--frame-size) + var(--left-eff) + var(--right-eff)) / 2)
+  );
+}
+
+.board-and-panel:has(.meta-panel[hidden]) {
+  --left-eff: 0px;
+}
+

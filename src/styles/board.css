@@ -1,0 +1,145 @@
+/* Board element, promotion dialog, narrow-viewport layout */
+
+#board {
+  grid-row: 2;
+  grid-column: 2;
+  width: 100%;
+  height: 100%;
+}
+
+#board cg-wrap {
+  width: 100%;
+  height: 100%;
+}
+
+.promotion {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.55);
+}
+
+.promotion[hidden] {
+  display: none;
+}
+
+.promotion-menu {
+  position: fixed;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  background: var(--glass-bg-strong);
+  border: 1px solid var(--glass-border);
+  border-radius: 12px;
+  -webkit-backdrop-filter: blur(20px) saturate(150%);
+  backdrop-filter: blur(20px) saturate(150%);
+  box-shadow:
+    inset 0 1px 0 var(--glass-highlight),
+    0 24px 60px -20px rgba(0, 0, 0, 0.8);
+}
+
+.promotion-menu button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 58px;
+  height: 58px;
+  padding: 0;
+  background: #c9ccce;
+  border: 2px solid #3a3a3f;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: border-color 0.15s ease;
+}
+
+.promotion-menu button:hover {
+  border-color: var(--accent);
+}
+
+.promotion-menu .promotion-close {
+  width: 58px;
+  height: 28px;
+  padding: 0;
+  font-size: 20px;
+  line-height: 1;
+  color: var(--text-main);
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid var(--glass-border);
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.promotion-menu .promotion-close:hover {
+  border-color: var(--accent);
+}
+
+.promotion-menu img {
+  width: 46px;
+  height: 46px;
+  display: block;
+}
+
+@media (max-width: 1340px) {
+  .board-and-panel {
+    flex-direction: column;
+    align-items: center;
+    left: 0;
+  }
+
+  .side-panel-bg {
+    mask-image: none;
+    -webkit-mask-image: none;
+  }
+
+  /* Stacked under the board there is no room above the panel, so the
+     buttons sit in the flow at the top of it. */
+  .side-actions {
+    position: static;
+    margin-bottom: 8px;
+    margin-right: var(--sidebar-inset);
+    justify-content: flex-start;
+  }
+
+  .side-info-panel {
+    width: 100%;
+    max-width: var(--frame-size);
+    height: auto;
+    margin-block: 0;
+    padding: 0;
+    justify-content: flex-start;
+  }
+
+  .side-inner-panel {
+    flex: 1 1 auto;
+    height: var(--frame-size);
+    min-height: 0;
+  }
+
+  .movies-section {
+    overflow: hidden;
+  }
+
+  .movies-panel-footer {
+    position: static;
+  }
+
+  .board-column {
+    width: 100%;
+    max-width: var(--frame-size);
+    align-items: stretch;
+  }
+
+  .meta-panel {
+    margin-top: 0;
+  }
+
+  .fen-panel {
+    align-self: stretch;
+    width: 100%;
+  }
+}
+

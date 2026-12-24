@@ -1,0 +1,491 @@
+/* Move list: move selector, move rows and variations, move context menu */
+
+.move-selector {
+  flex: none;
+  display: flex;
+  gap: 4px;
+  padding: 6px 12px;
+  overflow-x: auto;
+  border-top: 1px solid color-mix(in srgb, var(--text-dim) 20%, transparent);
+  scrollbar-width: thin;
+}
+
+.move-selector[hidden] {
+  display: none;
+}
+
+.move-choice {
+  flex: none;
+  padding: 3px 8px;
+  font: inherit;
+  font-size: 13px;
+  color: var(--text-muted);
+  background: transparent;
+  border: 1px solid color-mix(in srgb, var(--text-dim) 30%, transparent);
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.move-choice:hover {
+  background: var(--hover-bg);
+}
+
+.move-choice:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.move-choice.selected {
+  color: var(--text-main);
+  background: color-mix(in srgb, var(--accent) 24%, transparent);
+  border-color: color-mix(in srgb, var(--accent) 45%, transparent);
+}
+
+.analysis-panel-body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 0 12px;
+}
+
+.analysis-placeholder {
+  color: var(--text-dim);
+  font-size: 13px;
+}
+
+.move-list {
+  --move-number-width: 4.5ch;
+  --move-cell-min-width: 8ch;
+  --move-cell-width: var(--move-cell-min-width);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  min-height: 100%;
+  min-width: 0;
+}
+
+.move-list-empty {
+  color: var(--text-dim);
+  font-size: 13px;
+}
+
+.move-line {
+  display: grid;
+  grid-template-columns: var(--move-number-width) var(--move-cell-width) var(--move-cell-width);
+  align-items: center;
+  column-gap: 2px;
+  min-width: 0;
+  padding: 2px 0;
+  white-space: nowrap;
+}
+
+/* A band is one move row with its comment and variations. Odd bands get a faint
+   full-width tint. The negative margin and matching padding widen the tint by 4px
+   on each side without moving the moves. */
+.move-band {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  min-width: 0;
+}
+
+.move-list > .move-band:nth-child(odd of .move-band) {
+  align-self: stretch;
+  margin-inline: -4px;
+  padding-inline: 4px;
+  border-radius: 6px;
+  background:
+    linear-gradient(color-mix(in srgb, var(--text-main) 3%, transparent), color-mix(in srgb, var(--text-main) 3%, transparent));
+}
+
+.variation-group {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  margin-left: 6px;
+  padding-left: 8px;
+  border-left: 3px solid color-mix(in srgb, var(--text-dim) 60%, transparent);
+}
+
+.variation-group + .variation-group {
+  margin-top: 5px;
+}
+
+/* The last variation in a band keeps space above the stripe's bottom edge. */
+.move-band > :is(.variation-group, .move-inline):last-child {
+  margin-bottom: 4px;
+}
+
+/* Variations without sub-variations: moves flow as wrapped text. */
+.move-inline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px;
+  max-width: 100%;
+  min-width: 0;
+}
+
+.move-inline .move-number {
+  padding-right: 0;
+  margin-left: 6px;
+}
+
+.move-paren {
+  flex: none;
+  margin: 0 2px;
+  color: var(--text-dim);
+}
+
+.move-inline .move-ply {
+  width: auto;
+  overflow: visible;
+}
+
+.move-cell {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+
+.move-number {
+  padding-right: 2px;
+  color: var(--text-main);
+  font-size: 14px;
+}
+
+.move-ply {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 3px;
+  width: 100%;
+  min-width: 0;
+  padding: 2px 4px;
+  overflow: hidden;
+  font: inherit;
+  font-size: 14px;
+  text-align: left;
+  white-space: nowrap;
+  color: var(--text-main);
+  background: transparent;
+  border: none;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.move-ply:hover {
+  background: var(--hover-bg);
+}
+
+.move-ply.active {
+  color: var(--text-main);
+  background: color-mix(in srgb, var(--accent) 24%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 45%, transparent);
+}
+
+.move-san {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.move-glyph,
+.position-glyph,
+.move-eval {
+  flex: none;
+  line-height: 1;
+}
+
+.move-glyph {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--accent-light);
+}
+
+.position-glyph {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text-muted);
+}
+
+.move-eval {
+  margin-left: 1px;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-dim);
+}
+
+.move-ply.active .position-glyph,
+.move-ply.active .move-eval {
+  color: var(--text-main);
+}
+
+/* Move glyph tint: colors the SAN and move glyph, and the selected highlight. */
+.move-ply[data-move-glyph="1"] { --move-tint: var(--glyph-tint-1); }
+.move-ply[data-move-glyph="2"] { --move-tint: var(--glyph-tint-2); }
+.move-ply[data-move-glyph="3"] { --move-tint: var(--glyph-tint-3); }
+.move-ply[data-move-glyph="4"] { --move-tint: var(--glyph-tint-4); }
+.move-ply[data-move-glyph="5"] { --move-tint: var(--glyph-tint-5); }
+.move-ply[data-move-glyph="6"] { --move-tint: var(--glyph-tint-6); }
+.move-ply[data-move-glyph="7"] { --move-tint: var(--glyph-tint-7); }
+.move-ply[data-move-glyph="22"] { --move-tint: var(--glyph-tint-22); }
+
+.move-ply[data-move-glyph] .move-san,
+.move-ply[data-move-glyph] .move-glyph {
+  color: var(--move-tint);
+}
+
+.move-ply.active[data-move-glyph] {
+  background: color-mix(in srgb, var(--move-tint) 24%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--move-tint) 60%, transparent);
+}
+
+.move-context-menu {
+  position: fixed;
+  z-index: 20;
+  min-width: 216px;
+  padding: 4px;
+  color: var(--text-main);
+  background: var(--glass-bg-strong);
+  border: 1px solid var(--glass-border);
+  border-radius: 8px;
+  box-shadow: 0 14px 32px rgba(0, 0, 0, 0.28);
+  -webkit-backdrop-filter: blur(16px) saturate(140%);
+  backdrop-filter: blur(16px) saturate(140%);
+}
+
+.move-context-menu button {
+  display: block;
+  width: 100%;
+  padding: 7px 9px;
+  color: inherit;
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  background: transparent;
+  border: none;
+  border-radius: 5px;
+  cursor: pointer;
+}
+
+.move-context-menu button:hover:not(:disabled) {
+  background: var(--hover-bg);
+}
+
+.move-context-menu button:disabled {
+  color: var(--text-disabled);
+  cursor: not-allowed;
+}
+
+.context-menu-section {
+  padding: 4px;
+}
+
+.context-menu-glyphs {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 3px;
+}
+
+.move-context-menu .context-menu-glyphs button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: auto;
+  height: 30px;
+  min-width: 0;
+  padding: 0;
+  font-size: 15px;
+  line-height: 1;
+  text-align: center;
+  color: var(--text-muted);
+  border: 1px solid transparent;
+}
+
+.move-context-menu .context-menu-glyphs button:hover:not(:disabled) {
+  color: var(--text-main);
+  background: var(--hover-bg);
+}
+
+.move-context-menu .context-menu-glyphs button.active {
+  color: var(--text-main);
+  background: color-mix(in srgb, var(--accent) 24%, transparent);
+  border-color: color-mix(in srgb, var(--accent) 45%, transparent);
+}
+
+.context-menu-divider {
+  height: 1px;
+  margin: 4px 6px;
+  background: var(--glass-border);
+}
+
+/* Move and Position glyph sections side by side. */
+.move-context-pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0 8px;
+}
+
+/* Separator between the Move and Position grids, drawn in the column gap. */
+.move-context-pair > .context-menu-section + .context-menu-section {
+  position: relative;
+}
+
+.move-context-pair > .context-menu-section + .context-menu-section::before {
+  content: "";
+  position: absolute;
+  top: 4px;
+  bottom: 4px;
+  left: -4px;
+  width: 1px;
+  background: var(--glass-border);
+}
+
+.move-comment-editor {
+  padding: 4px 6px 6px;
+}
+
+.move-comment-editor textarea {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  padding: 6px 8px;
+  color: inherit;
+  font: inherit;
+  font-size: 13px;
+  line-height: 1.4;
+  resize: vertical;
+  background: var(--glass-bg);
+  border: 1px solid var(--glass-border);
+  border-radius: 5px;
+}
+
+.move-comment-editor textarea:focus {
+  outline: 1px solid color-mix(in srgb, var(--text-dim) 70%, transparent);
+  outline-offset: 0;
+}
+
+.move-menu-footer {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 0 6px 4px;
+}
+
+.move-context-menu button.move-menu-ok,
+.move-context-menu button.move-context-action-button {
+  width: auto;
+  padding: 6px 10px;
+  color: var(--text-main);
+  font: inherit;
+  font-size: 12px;
+  text-align: center;
+  background: transparent;
+  border: 1px solid var(--glass-border);
+  border-radius: 7px;
+  cursor: pointer;
+}
+
+.move-context-menu button.move-menu-ok:hover:not(:disabled),
+.move-context-menu button.move-context-action-button:hover:not(:disabled) {
+  background: var(--hover-bg);
+  border-color: var(--accent);
+}
+
+.move-context-menu button.move-menu-ok:disabled {
+  color: var(--text-disabled);
+  border-color: var(--glass-border);
+  cursor: default;
+}
+
+.move-context-menu button.move-context-action-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.move-context-menu button.move-context-action-button:disabled {
+  color: var(--text-disabled);
+  border-color: var(--glass-border);
+  background: transparent;
+  cursor: not-allowed;
+}
+
+.move-action-icon {
+  display: inline-flex;
+  flex: none;
+}
+
+.move-action-icon svg {
+  width: 14px;
+  height: 14px;
+}
+
+/* Top section: Make main line left, Delete from here right. */
+.move-menu-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 4px 6px;
+}
+
+.move-menu-actions-left,
+.move-menu-actions-right {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.move-menu-actions-right {
+  margin-left: auto;
+}
+
+/* Cancel is dim text, not underlined, with no hover change. */
+.move-context-menu button.move-menu-cancel,
+.move-context-menu button.move-menu-cancel:hover {
+  width: auto;
+  padding: 4px 6px;
+  color: var(--text-dim);
+  font-size: 11px;
+  text-decoration: none;
+  background: none;
+  border: none;
+  filter: none;
+}
+
+/* Comment under a move in the columns layout: indented to the move column. */
+.move-comment-row {
+  margin: 0 0 6px calc(var(--move-number-width) + 2px);
+  max-width: 100%;
+}
+
+.move-comment {
+  display: block;
+  max-width: 100%;
+  margin: 0;
+  padding: 0;
+  color: var(--accent-light);
+  font: inherit;
+  font-size: 13px;
+  font-style: italic;
+  line-height: 1.4;
+  text-align: left;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+  background: none;
+  border: none;
+  cursor: pointer;
+}
+
+/* Inline layouts: the comment takes its own row below the move. */
+.move-inline .move-comment-inline {
+  flex: 1 0 100%;
+  width: 100%;
+  padding-bottom: 6px;
+}
+

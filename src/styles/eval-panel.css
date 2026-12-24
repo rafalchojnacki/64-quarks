@@ -1,0 +1,970 @@
+/* Evaluation panel: header, controls, dropdowns, segmented buttons, token and account UI */
+
+/* Evaluation panel */
+.eval-header {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 12px 6px;
+}
+
+.eval-title {
+  font-size: 12px;
+  font-weight: bold;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-main);
+}
+
+.eval-controls {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.eval-toggle {
+  position: relative;
+  display: inline-block;
+  width: 34px;
+  height: 18px;
+  cursor: pointer;
+}
+
+.eval-toggle input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  margin: 0;
+  cursor: pointer;
+}
+
+.eval-switch {
+  position: absolute;
+  inset: 0;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--text-dim) 35%, transparent);
+  transition: background 0.15s ease;
+}
+
+.eval-switch::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--text-main);
+  transition: transform 0.15s ease;
+}
+
+.eval-toggle input:checked + .eval-switch {
+  background: var(--accent);
+}
+
+.eval-toggle input:checked + .eval-switch::after {
+  transform: translateX(16px);
+}
+
+.eval-toggle input:focus-visible + .eval-switch {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.eval-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  color: var(--text-muted);
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.eval-icon-btn:hover,
+.eval-icon-btn[aria-expanded="true"] {
+  color: var(--text-main);
+  background: var(--hover-bg);
+}
+
+.eval-icon-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.eval-icon-btn svg {
+  width: 16px;
+  height: 16px;
+}
+
+/* Floating section settings: same look as the page settings menu. */
+.section-popover {
+  position: fixed;
+  z-index: 20;
+  font-family: "Geist Sans", sans-serif;
+}
+
+/* Peer rating dropdown inside a settings row. */
+.settings-dropdown {
+  flex: none;
+  width: 120px;
+}
+
+.eval-explorer-source {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 4px 0 8px;
+}
+
+.eval-explorer-tempo {
+  min-width: 118px;
+}
+
+.eval-explorer-tempo[hidden] {
+  display: none;
+}
+
+.eval-explorer-tempo.is-disabled {
+  opacity: 0.5;
+  pointer-events: none;
+}
+
+.eval-explorer-tempo .eval-dd-btn,
+.eval-explorer-tempo .eval-dd-item {
+  font-family: "Geist Sans", sans-serif;
+  font-size: 12px;
+}
+
+.eval-explorer-tempo .eval-dd-list {
+  min-width: 118px;
+}
+
+.eval-explorer-range {
+  min-width: 118px;
+}
+
+.eval-explorer-range .eval-dd-btn,
+.eval-explorer-range .eval-dd-item {
+  font-family: "Geist Sans", sans-serif;
+  font-size: 12px;
+}
+
+.eval-explorer-range .eval-dd-list {
+  min-width: 118px;
+}
+
+.eval-range-pop {
+  position: absolute;
+  z-index: 20;
+  top: calc(100% + 4px);
+  right: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+  background: var(--dropdown-solid);
+  border: 1px solid var(--glass-border);
+  border-radius: 8px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
+  font-family: "Geist Sans", sans-serif;
+  font-size: 12px;
+}
+
+.eval-range-pop[hidden] {
+  display: none;
+}
+
+.eval-range-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text-dim);
+}
+
+.eval-range-select {
+  font: inherit;
+  color: var(--text-main);
+  background: color-mix(in srgb, var(--text-main) 6%, transparent);
+  border: 1px solid color-mix(in srgb, var(--text-dim) 35%, transparent);
+  border-radius: 6px;
+  padding: 3px 6px;
+}
+
+.eval-range-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+.eval-range-actions button {
+  font: inherit;
+  padding: 3px 10px;
+  color: var(--text-main);
+  background: color-mix(in srgb, var(--text-main) 6%, transparent);
+  border: 1px solid color-mix(in srgb, var(--text-dim) 35%, transparent);
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.eval-range-actions .eval-range-apply {
+  border-color: color-mix(in srgb, var(--accent) 60%, transparent);
+}
+
+#analysis-mode .eval-seg-btn,
+.eval-explorer-source .eval-seg-btn {
+  font-family: "Geist Sans", sans-serif;
+  font-size: 12px;
+}
+
+.eval-seg {
+  display: inline-flex;
+  padding: 2px;
+  gap: 2px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--text-main) 6%, transparent);
+  border: 1px solid color-mix(in srgb, var(--text-dim) 25%, transparent);
+  justify-self: start;
+}
+
+.eval-seg-btn {
+  min-width: 30px;
+  padding: 3px 8px;
+  font: inherit;
+  font-size: 13px;
+  color: var(--text-muted);
+  background: transparent;
+  border: 0;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.eval-seg-btn:hover {
+  color: var(--text-main);
+  background: var(--hover-bg);
+}
+
+.eval-seg-btn[aria-pressed="true"] {
+  color: var(--text-main);
+  background: color-mix(in srgb, var(--accent) 28%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 50%, transparent);
+}
+
+.eval-seg-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.eval-seg.is-disabled {
+  opacity: 0.5;
+  pointer-events: none;
+}
+
+.settings-item.is-disabled .settings-item-title,
+.settings-item.is-disabled .settings-item-desc {
+  opacity: 0.5;
+}
+
+.eval-dropdown {
+  position: relative;
+  justify-self: stretch;
+}
+
+.eval-dd-btn {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  padding: 4px 8px;
+  font: inherit;
+  font-size: 13px;
+  color: var(--text-main);
+  background: color-mix(in srgb, var(--text-main) 6%, transparent);
+  border: 1px solid color-mix(in srgb, var(--text-dim) 35%, transparent);
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.eval-dd-btn:hover,
+.eval-dd-btn[aria-expanded="true"] {
+  border-color: color-mix(in srgb, var(--accent) 60%, transparent);
+}
+
+.eval-dd-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.eval-dd-btn svg {
+  width: 14px;
+  height: 14px;
+  color: var(--text-dim);
+  transition: transform 0.15s ease;
+}
+
+.eval-dd-btn[aria-expanded="true"] svg {
+  transform: rotate(180deg);
+}
+
+.eval-dd-list {
+  position: absolute;
+  z-index: 20;
+  top: calc(100% + 4px);
+  left: 0;
+  right: 0;
+  max-height: 180px;
+  margin: 0;
+  padding: 4px;
+  overflow-y: auto;
+  list-style: none;
+  background: var(--dropdown-solid);
+  border: 1px solid var(--glass-border);
+  border-radius: 8px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
+}
+
+.eval-dd-list[hidden] {
+  display: none;
+}
+
+.eval-dd-item {
+  padding: 4px 8px;
+  font-size: 12px;
+  color: var(--text-muted);
+  border-radius: 5px;
+  cursor: pointer;
+}
+
+.eval-dd-item:hover {
+  color: var(--text-main);
+  background: var(--hover-bg);
+}
+
+.eval-dd-item.selected {
+  color: var(--text-main);
+  background: color-mix(in srgb, var(--accent) 24%, transparent);
+}
+
+.eval-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.eval-empty {
+  margin: 0;
+  color: var(--text-dim);
+  font-size: 13px;
+}
+
+.eval-error {
+  color: var(--glyph-tint-4);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.eval-error-text {
+  flex: 1;
+}
+
+.eval-error-hide {
+  flex: 0 0 auto;
+  border: none;
+  background: transparent;
+  color: var(--text-dim);
+  cursor: pointer;
+  font: inherit;
+  padding: 0;
+  text-decoration: underline;
+}
+
+.eval-empty-inline {
+  color: var(--text-dim);
+}
+
+.eval-summary {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-family: "Geist Sans", sans-serif;
+}
+
+/* The summary lines sit together, without the card's gap between them.
+   Three one-line rows are reserved, so the card keeps its height. */
+.eval-summary-lines {
+  display: flex;
+  flex-direction: column;
+  min-height: 54px;
+}
+
+/* Fixed one-line slots, so the card height does not change as data arrives. */
+.eval-summary-line {
+  margin: 0;
+  padding: 0 8px;
+  min-height: 18px;
+  line-height: 18px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-family: "Geist Sans", sans-serif;
+  font-size: 13px;
+  color: var(--text-dim);
+}
+
+.eval-line {
+  --eval-tint: var(--text-main);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--text-main) 4%, transparent);
+}
+
+.eval-primary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 24px;
+  font-size: 14px;
+  color: var(--text-main);
+}
+
+.eval-move {
+  min-width: 4.5em;
+}
+
+/* Hover box for the first move: sized to the move text, like .eval-cont-move.
+   The negative margin keeps the text in place. */
+.eval-move-text {
+  display: inline-block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  vertical-align: middle;
+  font-weight: 500;
+}
+
+.eval-move-clickable {
+  padding: 0 2px;
+  margin: 0 -2px;
+  border-radius: 3px;
+  cursor: pointer;
+}
+
+.eval-move-clickable:hover {
+  color: var(--accent);
+  background: var(--hover-bg);
+}
+
+.eval-score {
+  color: var(--eval-tint);
+}
+
+.eval-score-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+  width: 88px;
+}
+
+/* Fixed width so the circles and their header label occupy the same space. */
+.eval-circles {
+  display: inline-flex;
+  gap: 3px;
+  width: 67px;
+  flex: none;
+}
+
+.eval-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  border: 1px solid color-mix(in srgb, var(--text-dim) 60%, transparent);
+}
+
+.eval-dot-on {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+:root[data-theme="walnut"] .eval-dot.eval-dot-on:not(.eval-dot-master) {
+  background: color-mix(in srgb, var(--accent) 60%, transparent);
+  border-color: color-mix(in srgb, var(--accent) 60%, transparent);
+}
+
+.eval-dot.eval-dot-master.eval-dot-on {
+  background: #94c99b;
+  border-color: #94c99b;
+}
+
+/* Darker circle fills on light themes for contrast. */
+:root[data-theme="birch"] .eval-dot.eval-dot-on,
+:root[data-theme="paper"] .eval-dot.eval-dot-on {
+  background: color-mix(in srgb, var(--accent) 70%, black);
+  border-color: color-mix(in srgb, var(--accent) 70%, black);
+}
+
+:root[data-theme="birch"] .eval-dot.eval-dot-master.eval-dot-on,
+:root[data-theme="paper"] .eval-dot.eval-dot-master.eval-dot-on {
+  background: color-mix(in srgb, #94c99b 70%, black);
+  border-color: color-mix(in srgb, #94c99b 70%, black);
+}
+
+/* Lighter Chances bar outline on light themes. */
+:root[data-theme="birch"] .eval-wdl,
+:root[data-theme="paper"] .eval-wdl {
+  border-color: #fff;
+}
+
+/* Bar, then the source slot. */
+.eval-wdl-wrap {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 114px;
+}
+
+.eval-wdl {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  height: 16px;
+  overflow: hidden;
+  border: 1px solid color-mix(in srgb, var(--text-dim) 45%, transparent);
+}
+
+.eval-wdl > span {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  height: 100%;
+  overflow: hidden;
+}
+
+.eval-wdl-w {
+  background: #d6d6d9;
+}
+
+.eval-wdl-d {
+  background: #8c8c92;
+}
+
+.eval-wdl-b {
+  background: #222227;
+}
+
+/* Win/draw/loss percent drawn inside each segment, dark on light fills and the reverse.
+   Placed at a whole-pixel offset (3px in the 14px inside of the bar). Measured
+   rendered digits, which sit 3px from the top and 3px from the bottom. A fractional
+   offset would land on a half pixel that macOS and other displays round differently. */
+.eval-wdl-label {
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 10px;
+  height: 10px;
+  align-self: flex-start;
+  margin-top: 3px;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  color: #111;
+}
+
+.eval-wdl-b .eval-wdl-label {
+  color: #f2f2f2;
+}
+
+/* Fixed-width slot to the right of each value, always reserved so values do not
+   move. D (database) and E (estimated by Maia3) are small gray letter badges. */
+.eval-source-slot {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 15px;
+  height: 15px;
+  border-radius: 3px;
+  font-size: 9px;
+  font-weight: 600;
+  line-height: 1;
+  color: var(--text-dim);
+  border: 1px solid color-mix(in srgb, var(--text-dim) 60%, transparent);
+  cursor: help;
+}
+
+/* Nudge the D/E glyphs down a pixel so they sit vertically centered in the badge. */
+.eval-source-glyph {
+  display: inline-block;
+  line-height: 1;
+}
+
+.eval-source-glyph--low {
+  transform: translateY(1px);
+}
+
+/* Custom tooltip for the D/E indicators. Shown at once on hover (no native delay),
+   styled from the active theme. Position is set in JS (showTip). */
+.eval-tip {
+  position: fixed;
+  z-index: 30;
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-width: 260px;
+  padding: 6px 9px;
+  border-radius: 8px;
+  background: var(--tip-bg);
+  border: 1px solid var(--glass-border);
+  box-shadow: 0 10px 24px -8px rgba(0, 0, 0, 0.6);
+  color: var(--text-main);
+  font-family: "Geist Sans", sans-serif;
+  font-size: 12px;
+  line-height: 1.35;
+  white-space: normal;
+}
+
+.eval-tip[hidden] {
+  display: none;
+}
+
+.eval-tip-line {
+  color: var(--text-main);
+}
+
+/* Empty slot (placeholder or no value): keep the space, draw no badge. */
+.eval-source-slot:empty {
+  border-color: transparent;
+  cursor: default;
+}
+
+/* Circles, then the source slot. Width is the circles (67px) plus the slot and gap. */
+.eval-circles-wrap {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  width: 85px;
+}
+
+/* Game count under the play-rate circles in the explorer. */
+.eval-games-count {
+  font-size: 12px;
+}
+
+/* Two probability lines (peers, then masters) stacked in one column. */
+.eval-circles-pair {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 101px;
+  padding-right: 16px;
+  flex: none;
+  box-sizing: border-box;
+}
+
+.eval-token-control {
+  flex: none;
+  width: 260px;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
+}
+
+.eval-token-row {
+  display: flex;
+  gap: 6px;
+}
+
+.eval-token-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 4px 8px;
+  border-radius: 6px;
+  border: 1px solid color-mix(in srgb, var(--text-dim) 45%, transparent);
+  background: transparent;
+  color: var(--text-main);
+  font: inherit;
+  font-size: 14px;
+}
+
+.eval-token-check {
+  padding: 4px 10px;
+  border-radius: 6px;
+  border: 1px solid var(--accent);
+  background: transparent;
+  color: var(--accent);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.eval-token-check:hover:not(:disabled) {
+  background: var(--hover-bg);
+}
+
+.eval-token-check:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.eval-token-check.is-loading {
+  position: relative;
+  color: transparent;
+  cursor: default;
+}
+
+.eval-token-check.is-loading::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 12px;
+  height: 12px;
+  margin: -6px 0 0 -6px;
+  border: 2px solid var(--accent);
+  border-top-color: transparent;
+  border-radius: 50%;
+  animation: eval-spin 0.8s linear infinite;
+}
+
+@keyframes eval-spin {
+  to { transform: rotate(360deg); }
+}
+
+.eval-token-clear {
+  padding: 4px 10px;
+  border-radius: 6px;
+  border: 1px solid var(--accent);
+  background: transparent;
+  color: var(--accent);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.eval-token-clear:hover:not(:disabled) {
+  background: var(--hover-bg);
+}
+
+.eval-token-clear:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+/* Legal notice at the end of the main settings menu (licenses and sources). */
+.settings-legal {
+  padding: 8px 12px 6px;
+  border-top: 1px solid var(--glass-border);
+  margin-top: 4px;
+  font-size: 11px;
+  line-height: 1.45;
+  color: var(--text-dim);
+}
+
+.settings-legal p {
+  margin: 0 0 4px;
+}
+
+.settings-legal-toggle {
+  float: right;
+  font-size: 11px;
+  color: var(--text-dim);
+  text-decoration: underline;
+  display: inline-block;
+  margin: 0 0 4px 8px;
+}
+
+.eval-token-status {
+  min-height: 1em;
+  font-size: 11px;
+  color: var(--text-dim);
+  white-space: nowrap;
+}
+
+.eval-token-status[data-kind="ok"] {
+  color: var(--glyph-tint-5);
+}
+
+.eval-token-status[data-kind="error"] {
+  color: var(--glyph-tint-4);
+}
+
+.eval-token-input::placeholder {
+  color: var(--text-dim);
+}
+
+.connected-accounts {
+  display: flex;
+  gap: 8px;
+  padding: 6px 0 2px 12px;
+  justify-content: flex-end;
+  margin-left: auto;
+  width: fit-content;
+  max-width: 100%;
+  overflow: hidden;
+}
+
+.connected-account {
+  flex: 0 0 auto;
+  min-width: 0;
+  padding: 8px 0 8px 8px;
+}
+
+.connected-accounts .connected-account:last-child {
+  padding-right: 12px;
+}
+
+.connected-account {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px;
+}
+
+.connected-account-icon {
+  width: 100%;
+  min-height: 48px;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 8px;
+  color: var(--text-main);
+  border-radius: 8px;
+  padding: 6px 8px;
+}
+
+.connected-account-icon svg {
+  flex: none;
+}
+
+.connected-account-icon svg.is-dim {
+  opacity: 0.4;
+}
+
+.connected-account-user.is-dim {
+  opacity: 0.4;
+}
+
+.connected-account-text {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  min-width: 0;
+}
+
+.connected-account-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.connected-account-logo,
+.connected-account-badge {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.connected-account-badge {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #7fa650;
+  color: #fff;
+  font-size: 8px;
+  font-weight: 700;
+  text-transform: lowercase;
+}
+
+.connected-account-name-label {
+  font-size: 11px;
+  font-weight: 400;
+  color: var(--text-dim);
+  font-family: "Geist Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+.connected-account-user {
+  font-size: 14px;
+  font-weight: 400;
+  color: var(--text-muted);
+  min-height: 1.2em;
+  font-family: "Geist Sans", sans-serif;
+  white-space: nowrap;
+}
+
+.connected-account-user.is-connected {
+  color: var(--text-main);
+}
+
+.connected-account-user-row {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 8px;
+}
+
+.connected-account-user.is-connected {
+  color: var(--text-main);
+  font-weight: 400;
+}
+
+.connected-account-hint {
+  font-size: 10px;
+  color: var(--text-dim);
+}
+
+.connected-account-hint a {
+  color: var(--accent);
+}
+
+.connected-account-link {
+  display: inline;
+  border: none;
+  background: transparent;
+  padding: 0;
+  font: inherit;
+  font-size: 13px;
+  color: var(--accent);
+  text-decoration: none;
+  cursor: pointer;
+}
+
+#manage-accounts-link {
+  display: block;
+  text-align: right;
+  padding: 0 8px 12px;
+}
+
+.connected-account-link:hover {
+  text-decoration: underline;
+}
+
+.connected-account-form[hidden] {
+  display: none;
+}
+
+.connected-account-form {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+

@@ -1,0 +1,269 @@
+/* Evaluation rows: columns, continuation moves, preview board, skeletons, progress bar */
+
+/* Column labels above the evaluation rows. Widths match .eval-move, .eval-score,
+   .eval-wdl-wrap and .eval-circles so the labels line up with the values. */
+/* Font size matches .eval-primary so the em-based widths are identical. */
+.eval-columns {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 0 8px;
+  font-size: 14px;
+  white-space: nowrap;
+}
+
+.eval-col-label {
+  font-size: 10px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+/* Header label with the dim "estimated" icon after the text. */
+.eval-col-label-estimated {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
+/* Small bordered "E" badge, the same style as the old database/estimate badges. */
+.eval-estimate-badge {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 13px;
+  height: 13px;
+  border-radius: 3px;
+  border: 1px solid color-mix(in srgb, var(--text-dim) 60%, transparent);
+  color: var(--text-dim);
+  font-size: 8px;
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: 0;
+  text-transform: none;
+  cursor: help;
+}
+
+.eval-col-move {
+  min-width: 4.5em;
+}
+
+.eval-col-score {
+  flex: none;
+  width: 88px;
+}
+
+.eval-col-wdl {
+  flex: none;
+  width: 114px;
+}
+
+.eval-col-circles {
+  width: 101px;
+  padding-right: 16px;
+  text-align: left;
+  box-sizing: border-box;
+}
+
+.eval-continuation {
+  font-size: 12px;
+  color: var(--text-main);
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.eval-continuation-eval {
+  min-height: 17px;
+}
+
+.eval-cont-move {
+  padding: 0 2px;
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: none;
+  border-radius: 3px;
+  cursor: pointer;
+}
+
+.eval-cont-move:hover,
+.eval-cont-move:focus-visible {
+  color: var(--accent);
+  background: var(--hover-bg);
+  outline: none;
+}
+
+/* Small non-interactive board shown next to a hovered continuation move. */
+.eval-preview {
+  position: fixed;
+  z-index: 40;
+  box-sizing: border-box;
+  width: 200px;
+  height: 200px;
+  padding: 14px; /* same as --frame-pad on the main board */
+  background: var(--frame-bg);
+  border-radius: 14px;
+  -webkit-backdrop-filter: blur(16px) saturate(140%);
+  backdrop-filter: blur(16px) saturate(140%);
+  box-shadow:
+    inset 0 1px 0 var(--glass-highlight),
+    0 28px 60px -28px rgba(0, 0, 0, 0.85);
+  pointer-events: none;
+}
+
+.eval-preview[hidden] {
+  display: none;
+}
+
+.eval-preview-board {
+  width: 100%;
+  height: 100%;
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  grid-template-rows: repeat(8, 1fr);
+  background-size: cover;
+  box-shadow: 0 0 12px rgba(0, 0, 0, 0.6);
+}
+
+.eval-preview-sq {
+  background-repeat: no-repeat;
+  background-position: center;
+  background-size: contain;
+}
+
+.eval-line-pending {
+  background: transparent;
+}
+
+.eval-skeleton {
+  display: inline-block;
+  border-radius: 6px;
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--text-main) 6%, transparent) 0%,
+    color-mix(in srgb, var(--text-main) 16%, transparent) 50%,
+    color-mix(in srgb, var(--text-main) 6%, transparent) 100%
+  );
+  background-size: 200% 100%;
+  animation: eval-shimmer 1.4s ease-in-out infinite;
+}
+
+/* Skeleton boxes take the same widths as the matching columns (.eval-move,
+   .eval-score, .eval-circles) so placeholders line up with the header labels. */
+.eval-skeleton-move {
+  width: 4.5em;
+  height: 14px;
+}
+
+.eval-skeleton-score {
+  width: 4.5em;
+  height: 14px;
+}
+
+.eval-skeleton-circles {
+  width: 67px;
+  height: 10px;
+  flex: none;
+}
+
+/* Fills the bar area of .eval-wdl-wrap (the source slot takes the rest). */
+.eval-skeleton-wdl {
+  display: block;
+  flex: 1;
+  min-width: 0;
+  height: 16px;
+  border-radius: 0;
+}
+
+.eval-skeleton-opening {
+  width: 16em;
+  height: 13px;
+  vertical-align: middle;
+}
+.eval-skeleton-peer-stats {
+  width: 22em;
+  height: 13px;
+  vertical-align: middle;
+}
+
+.eval-skeleton-cont {
+  display: block;
+  width: 80%;
+  height: 17px;
+}
+
+@keyframes eval-shimmer {
+  0% {
+    background-position: 100% 0;
+  }
+  100% {
+    background-position: -100% 0;
+  }
+}
+
+.eval-progress {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.eval-progress-label {
+  font-variant-numeric: tabular-nums;
+}
+
+.eval-progress-track {
+  position: relative;
+  height: 4px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--text-main) 10%, transparent);
+}
+
+.eval-progress-fill {
+  height: 100%;
+  width: 0;
+  border-radius: inherit;
+  background: var(--text-main);
+  transition: width 0.15s linear;
+}
+
+/* Reserved height for the analysis bar: the track plus its margins. */
+.eval-progress-slot {
+  height: 4px;
+  margin: 6px 0;
+}
+
+/* Analysis progress is shown dimmer than the Maia model load bar. */
+.eval-progress-analysis {
+  opacity: 0.5;
+}
+
+/* Unknown total or preparing: sweep a short bar back and forth. */
+.eval-progress.indeterminate .eval-progress-fill {
+  width: 35%;
+  transition: none;
+  animation: eval-progress-sweep 1.2s ease-in-out infinite;
+}
+
+@keyframes eval-progress-sweep {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(300%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .eval-skeleton {
+    animation: none;
+  }
+
+  .eval-progress.indeterminate .eval-progress-fill {
+    animation: none;
+    width: 100%;
+    opacity: 0.4;
+  }
+}
+

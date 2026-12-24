@@ -1,0 +1,241 @@
+/* Board frame: navigation buttons, flip button, player strips, coordinates, turn indicator */
+
+.nav-buttons {
+  display: flex;
+  justify-content: flex-start;
+  gap: 4px;
+}
+
+.nav-buttons button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 32px;
+  width: 32px;
+  padding: 0;
+  color: var(--text-main);
+  background: transparent;
+  border: none;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+
+.nav-buttons button:hover:not(:disabled) {
+  background: var(--hover-bg);
+}
+
+.nav-buttons button:disabled {
+  color: var(--text-disabled);
+  cursor: not-allowed;
+}
+
+.nav-buttons svg {
+  width: 22px;
+  height: 22px;
+  display: block;
+}
+
+/* Annotate sits right after the move navigation, smaller than the navigation buttons,
+   separated by a space and centered on the navigation row. */
+.nav-buttons #annotate-btn {
+  align-self: center;
+  width: 26px;
+  height: 26px;
+  margin-left: 24px;
+}
+
+.nav-buttons #annotate-btn svg {
+  width: 16px;
+  height: 16px;
+}
+
+#import-btn svg,
+#clear-annotations-btn svg,
+#share-btn svg {
+  width: 18px;
+  height: 18px;
+}
+
+.board-frame {
+  position: relative;
+  grid-row: 1;
+  grid-column: 1;
+  display: grid;
+  grid-template-columns: var(--frame-coord) var(--board-size) var(--frame-coord);
+  grid-template-rows: var(--frame-coord) var(--board-size) var(--frame-coord);
+  gap: var(--frame-gap);
+  padding: var(--frame-pad);
+  background: var(--frame-bg);
+  border-radius: 14px;
+  -webkit-backdrop-filter: blur(16px) saturate(140%);
+  backdrop-filter: blur(16px) saturate(140%);
+  box-shadow:
+    inset 0 1px 0 var(--glass-highlight),
+    0 28px 60px -28px rgba(0, 0, 0, 0.85);
+}
+
+/* Flip button just outside the frame's bottom-right corner. Dim until hovered. */
+.board-flip-btn {
+  position: absolute;
+  left: calc(100% + 6px);
+  bottom: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  color: var(--text-muted);
+  background: transparent;
+  border: none;
+  border-radius: 6px;
+  opacity: 0.4;
+  cursor: pointer;
+  transition: opacity 0.15s ease, background-color 0.15s ease;
+}
+
+.board-flip-btn:hover,
+.board-flip-btn:focus-visible {
+  opacity: 1;
+  background: var(--hover-bg);
+}
+
+.board-flip-btn svg {
+  width: 16px;
+  height: 16px;
+  display: block;
+}
+
+/* Strip above and below the board: the pieces a side is up on, with the
+   material difference on the left, the remaining time on the right. */
+.player-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  box-sizing: border-box;
+  width: var(--frame-size);
+  max-width: 100%;
+  height: var(--strip-h);
+  padding: 0 14px;
+  color: var(--text-main);
+  font-family: "Geist Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.player-strip.is-active .strip-clock {
+  color: var(--accent);
+}
+
+.strip-captures {
+  display: flex;
+  align-items: center;
+  gap: 1px;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.strip-piece {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  background-repeat: no-repeat;
+  background-position: center;
+  background-size: contain;
+}
+
+.strip-diff {
+  flex: none;
+  margin-left: 8px;
+  opacity: 0.8;
+  font-variant-numeric: tabular-nums;
+}
+
+.strip-clock {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+}
+
+.strip-clock[hidden] {
+  display: none;
+}
+
+main.strips-off {
+  --strip-space: 0px;
+}
+
+main.strips-off .player-strip {
+  display: none;
+}
+
+.coords-ranks {
+  display: flex;
+  flex-direction: column;
+}
+
+.coords-ranks#coords-ranks-left {
+  grid-row: 2;
+  grid-column: 1;
+}
+
+.coords-ranks#coords-ranks-right {
+  grid-row: 2;
+  grid-column: 3;
+}
+
+.coords-ranks span {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: clamp(10px, 1.4vmin, 13px);
+  font-weight: 600;
+  color: var(--coord-color);
+}
+
+.coords-files {
+  display: flex;
+}
+
+.coords-files#coords-files-top {
+  grid-row: 1;
+  grid-column: 2;
+}
+
+.coords-files#coords-files-bottom {
+  grid-row: 3;
+  grid-column: 2;
+}
+
+.coords-files span {
+  flex: 1;
+  text-align: center;
+  font-size: clamp(10px, 1.4vmin, 13px);
+  font-weight: 600;
+  line-height: var(--frame-coord);
+  color: var(--coord-color);
+}
+
+.move-indicator {
+  grid-row: 3;
+  grid-column: 3;
+  align-self: center;
+  justify-self: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  transition: background-color 0.15s ease;
+}
+
+.move-indicator.turn-white {
+  background-color: #f2f2f2;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.4);
+}
+
+.move-indicator.turn-black {
+  background-color: #0e0e0e;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.3);
+}
+

@@ -77,7 +77,7 @@ export function circlesForProbability(p) {
   return Math.min(5, Math.max(1, Math.ceil(p * 5)));
 }
 
-// Move-list glyph tint ids (see --glyph-tint-N in style.css), by centipawns lost
+// Move-list glyph tint ids (see --glyph-tint-N in src/styles/base.css), by centipawns lost
 // relative to the best line for the side to move.
 const LOSS_BANDS = [
   { max: 10, tint: 1, label: 'Best' },
