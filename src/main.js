@@ -38,31 +38,15 @@ import { initSidebarSplit } from './sidebar-split.js';
 import { initMovesSettings, loadMoveLayout } from './move-layout.js';
 
 import { fetchLichessAccount, fetchLichessGames, LichessError } from './eval/lichess.js';
+import {
+  MoveTree,
+  MOVE_GLYPHS,
+  MOVE_GLYPH_BY_ID,
+  POSITION_GLYPHS,
+  POSITION_GLYPH_BY_ID,
+  isValidEngineEval,
+} from './tree.js';
 
-const MOVE_GLYPHS = [
-  { id: 1, symbol: '!', name: 'Good move' },
-  { id: 2, symbol: '?', name: 'Mistake' },
-  { id: 3, symbol: '!!', name: 'Brilliant move' },
-  { id: 4, symbol: '??', name: 'Blunder' },
-  { id: 5, symbol: '!?', name: 'Interesting move' },
-  { id: 6, symbol: '?!', name: 'Dubious move' },
-  { id: 7, symbol: '□', name: 'Only move' },
-  { id: 22, symbol: '⨀', name: 'Zugzwang' },
-];
-
-const POSITION_GLYPHS = [
-  { id: 10, symbol: '=', name: 'Equal position' },
-  { id: 13, symbol: '∞', name: 'Unclear position' },
-  { id: 14, symbol: '⩲', name: 'White is slightly better' },
-  { id: 15, symbol: '⩱', name: 'Black is slightly better' },
-  { id: 16, symbol: '±', name: 'White is better' },
-  { id: 17, symbol: '∓', name: 'Black is better' },
-  { id: 18, symbol: '+−', name: 'White is winning' },
-  { id: 19, symbol: '−+', name: 'Black is winning' },
-];
-
-const MOVE_GLYPH_BY_ID = new Map(MOVE_GLYPHS.map((glyph) => [glyph.id, glyph]));
-const POSITION_GLYPH_BY_ID = new Map(POSITION_GLYPHS.map((glyph) => [glyph.id, glyph]));
 const MOVE_GLYPH_IDS = MOVE_GLYPHS.map((glyph) => glyph.id);
 const POSITION_GLYPH_IDS = POSITION_GLYPHS.map((glyph) => glyph.id);
 
@@ -137,15 +121,12 @@ const PROMOTION_NAMES = { q: 'Queen', r: 'Rook', b: 'Bishop', n: 'Knight' };
 let currentFen = START_FEN;
 let flipped = false;
 let game = null;
-let moveTree = createRoot(START_FEN);
-let currentNodeId = moveTree.id;
+const tree = new MoveTree(START_FEN);
+let currentNodeId = tree.root.id;
 let lastScrolledNodeId = null;
 let selectionParentId = null;
 let selectionMainChildId = null;
 let selectedChildId = null;
-let nodeById = new Map();
-let parentById = new Map();
-let nextNodeId = 1;
 let pendingPromotion = null;
 let pendingConfirm = null;
 let importOverrideConfirmed = false;// How the move list shows moves: 'inline', 'columns' or 'mixed'.
@@ -160,28 +141,6 @@ const STATE_KEY = `${KEY_PREFIX}state`;
 
 const turnColor = (fen) => (sideToMoveOfFen(fen) === 'w' ? 'white' : 'black');
 const orientation = () => (flipped ? 'black' : 'white');
-
-function createRoot(fen, metadata = {}) {
-  return {
-    id: 'root',
-    fen,
-    san: null,
-    from: null,
-    to: null,
-    promotion: null,
-    moveNumber: null,
-    color: null,
-    moveGlyph: null,
-    positionGlyph: null,
-    engineEval: null,
-    comment: '',
-    // Imported PGN tags (Event, White, Result, ...). FEN and SetUp are not
-    // stored here because they are derived from the root position.
-    metadata,
-    children: [],
-    mainChildId: null,
-  };
-}
 
 const DERIVED_TAGS = new Set(['FEN', 'SetUp']);
 
@@ -230,53 +189,8 @@ function assemblePgn(lines, movetext, termination) {
   return lines.length ? `${lines.join('\n')}\n\n${body}` : body;
 }
 
-function isValidEngineEval(engineEval) {
-  if (!engineEval || (engineEval.type !== 'cp' && engineEval.type !== 'mate')) return false;
-  if (typeof engineEval.value !== 'number' || !Number.isFinite(engineEval.value)) return false;
-  return engineEval.type !== 'mate' || Number.isInteger(engineEval.value);
-}
-
-function normalizeAnnotations(node) {
-  if (!MOVE_GLYPH_BY_ID.has(node.moveGlyph)) node.moveGlyph = null;
-  if (!POSITION_GLYPH_BY_ID.has(node.positionGlyph)) node.positionGlyph = null;
-  if (!isValidEngineEval(node.engineEval)) node.engineEval = null;
-  if (typeof node.comment !== 'string') node.comment = '';
-}
-
-function reindexTree() {
-  nodeById = new Map();
-  parentById = new Map();
-  const visit = (node, parent = null) => {
-    normalizeAnnotations(node);
-    nodeById.set(node.id, node);
-    if (parent) parentById.set(node.id, parent.id);
-    if (!Array.isArray(node.children)) node.children = [];
-    if (node.children.length && !node.children.some((child) => child.id === node.mainChildId)) {
-      node.mainChildId = node.children[0].id;
-    }
-    if (!node.children.length) node.mainChildId = null;
-    node.children.forEach((child) => visit(child, node));
-  };
-  visit(moveTree);
-  while (nodeById.has(`node-${nextNodeId}`)) nextNodeId += 1;
-}
-
 function currentNode() {
-  return nodeById.get(currentNodeId) || moveTree;
-}
-
-function parentOf(node) {
-  return nodeById.get(parentById.get(node.id)) || null;
-}
-
-function mainChildOf(node) {
-  return node.children.find((child) => child.id === node.mainChildId) || null;
-}
-
-function orderedChildren(node) {
-  const main = mainChildOf(node);
-  if (!main) return [...node.children];
-  return [main, ...node.children.filter((child) => child.id !== main.id)];
+  return tree.getNode(currentNodeId) || tree.root;
 }
 
 function resetMoveSelection() {
@@ -287,7 +201,7 @@ function resetMoveSelection() {
 
 function syncMoveSelection() {
   const node = currentNode();
-  const main = mainChildOf(node);
+  const main = tree.mainChildOf(node);
   const defaultChildId = main ? main.id : node.children[0]?.id || null;
 
   if (selectionParentId !== node.id || selectionMainChildId !== node.mainChildId) {
@@ -298,12 +212,6 @@ function syncMoveSelection() {
   if (!node.children.some((child) => child.id === selectedChildId)) {
     selectedChildId = defaultChildId;
   }
-}
-
-function newNodeId() {
-  const id = `node-${nextNodeId}`;
-  nextNodeId += 1;
-  return id;
 }
 
 // Chessground's default colors, with slimmer lines (its default lineWidth is 10).
@@ -424,7 +332,7 @@ function legalDests() {
 
 function saveState() {
   try {
-    sessionSetJSON(STATE_KEY, { moveTree, currentNodeId, flipped });
+    sessionSetJSON(STATE_KEY, { moveTree: tree.root, currentNodeId, flipped });
   } catch {
     /* ignore storage errors */
   }
@@ -548,7 +456,7 @@ function surplusOf(fen) {
 
 // Remaining time of `side`: the clock recorded after its most recent move on the path.
 function clockOnPath(node, side) {
-  for (let current = node; current; current = parentOf(current)) {
+  for (let current = node; current; current = tree.parentOf(current)) {
     if (current.color === side && typeof current.clock === 'number') return current.clock;
   }
   return null;
@@ -615,13 +523,13 @@ function refresh() {
   renderCoords(ori);
   renderPlayerStrips(turn === 'white' ? 'w' : 'b', ori);
   setTurn(turn === 'white' ? 'w' : 'b');
-  navFirst.disabled = entry.id === moveTree.id;
-  navPrev.disabled = entry.id === moveTree.id;
+  navFirst.disabled = entry.id === tree.root.id;
+  navPrev.disabled = entry.id === tree.root.id;
   navNext.disabled = !entry.children.length;
-  navLast.disabled = !mainChildOf(entry);
-  if (clearMovesBtn) clearMovesBtn.disabled = moveTree.children.length === 0 && currentFen === START_FEN;
-  if (annotateBtn) annotateBtn.disabled = currentNode() === moveTree;
-  if (clearAnnotationsBtn) clearAnnotationsBtn.disabled = !hasAnnotations();
+  navLast.disabled = !tree.mainChildOf(entry);
+  if (clearMovesBtn) clearMovesBtn.disabled = tree.root.children.length === 0 && currentFen === START_FEN;
+  if (annotateBtn) annotateBtn.disabled = currentNode() === tree.root;
+  if (clearAnnotationsBtn) clearAnnotationsBtn.disabled = !tree.hasAnnotations();
   renderMoveList();
   renderMoveSelector();
   ensureActiveMoveVisible();
@@ -629,9 +537,9 @@ function refresh() {
   let ancestor = currentNode();
   while (ancestor) {
     ancestorFens.unshift(ancestor.fen);
-    ancestor = parentOf(ancestor);
+    ancestor = tree.parentOf(ancestor);
   }
-  evalPanel.setFen(currentFen, ancestorFens, moveTree?.metadata?.TimeControl ?? null);
+  evalPanel.setFen(currentFen, ancestorFens, tree.root?.metadata?.TimeControl ?? null);
   renderMetaPanel();
   if (shareDialog && !shareDialog.hidden) updateShareDialog();
   saveState();
@@ -798,7 +706,7 @@ function updateMoveCellWidth() {
 function renderMoveList() {
   if (!moveList) return;
 
-  if (!moveTree.children.length) {
+  if (!tree.root.children.length) {
     const empty = document.createElement('div');
     empty.className = 'move-list-empty';
     empty.textContent = 'No moves yet';
@@ -907,7 +815,7 @@ function renderMoveList() {
         emit(createCommentRow(node));
       }
 
-      node = mainChildOf(node);
+      node = tree.mainChildOf(node);
       if (!node || node.color === 'w') flushRound();
     }
     flushRound();
@@ -938,7 +846,7 @@ function renderMoveList() {
       needNumber = true;
     };
 
-    for (let node = startNode; node; node = mainChildOf(node)) {
+    for (let node = startNode; node; node = tree.mainChildOf(node)) {
       if (needNumber || node.color === 'w') {
         const number = document.createElement('span');
         number.className = 'move-number';
@@ -982,10 +890,10 @@ function renderMoveList() {
   };
 
   const moves = document.createDocumentFragment();
-  const rootVariations = moveTree.children.filter(
-    (child) => child.id !== moveTree.mainChildId,
+  const rootVariations = tree.root.children.filter(
+    (child) => child.id !== tree.root.mainChildId,
   );
-  const main = mainChildOf(moveTree);
+  const main = tree.mainChildOf(tree.root);
   if (main) {
     moves.appendChild(
       moveLayout === 'inline'
@@ -1006,7 +914,7 @@ function renderMoveSelector() {
   if (!moveSelector) return;
 
   const node = currentNode();
-  const candidates = orderedChildren(node);
+  const candidates = tree.orderedChildren(node);
   if (candidates.length <= 1) {
     moveSelector.hidden = true;
     moveSelector.replaceChildren();
@@ -1034,7 +942,7 @@ function renderMoveSelector() {
 }
 
 function goto(id) {
-  const entry = nodeById.get(id);
+  const entry = tree.getNode(id);
   if (!entry) return;
   currentNodeId = id;
   currentFen = entry.fen;
@@ -1043,7 +951,7 @@ function goto(id) {
 }
 
 function cycleMoveSelection(direction) {
-  const candidates = orderedChildren(currentNode());
+  const candidates = tree.orderedChildren(currentNode());
   if (candidates.length <= 1) return;
 
   const index = candidates.findIndex((child) => child.id === selectedChildId);
@@ -1053,15 +961,15 @@ function cycleMoveSelection(direction) {
 }
 
 function gotoSelectedChild() {
-  const candidates = orderedChildren(currentNode());
+  const candidates = tree.orderedChildren(currentNode());
   if (!candidates.length) return;
   const target = candidates.find((child) => child.id === selectedChildId) || candidates[0];
   goto(target.id);
 }
 
-navFirst.addEventListener('click', () => goto(moveTree.id));
+navFirst.addEventListener('click', () => goto(tree.root.id));
 navPrev.addEventListener('click', () => {
-  const parent = parentOf(currentNode());
+  const parent = tree.parentOf(currentNode());
   if (parent) goto(parent.id);
 });
 navNext.addEventListener('click', () => {
@@ -1069,7 +977,7 @@ navNext.addEventListener('click', () => {
 });
 navLast.addEventListener('click', () => {
   let last = currentNode();
-  while (mainChildOf(last)) last = mainChildOf(last);
+  while (tree.mainChildOf(last)) last = tree.mainChildOf(last);
   goto(last.id);
 });
 
@@ -1082,8 +990,7 @@ function commitMove(move, moveNumber, color) {
     goto(existing.id);
     return;
   }
-  const entry = {
-    id: newNodeId(),
+  const entry = tree.addChild(parent, {
     fen: fenOf(game),
     san: move.san,
     from: move.from,
@@ -1095,12 +1002,8 @@ function commitMove(move, moveNumber, color) {
     positionGlyph: null,
     engineEval: null,
     comment: '',
-    children: [],
-    mainChildId: null,
-  };
-  parent.children.push(entry);
-  if (!parent.mainChildId) parent.mainChildId = entry.id;
-  reindexTree();
+  });
+  tree.reindex();
   currentNodeId = entry.id;
   currentFen = fenOf(game);
   refresh();
@@ -1121,7 +1024,7 @@ evalPanel.onPickLine = playUciLine;
 evalPanel.onLinesChange = (lines) => ground.setAutoShapes(engineArrowShapes(lines));
 
 function isSideVariation(entry) {
-  const parent = parentOf(entry);
+  const parent = tree.parentOf(entry);
   return Boolean(parent && parent.mainChildId !== entry.id);
 }
 
@@ -1129,7 +1032,7 @@ function isSideVariation(entry) {
 // of the main line, 2 for a variation inside a variation, and so on.
 function variationLevel(entry) {
   let level = 0;
-  for (let node = entry; parentOf(node); node = parentOf(node)) {
+  for (let node = entry; tree.parentOf(node); node = tree.parentOf(node)) {
     if (isSideVariation(node)) level += 1;
   }
   return level;
@@ -1137,22 +1040,18 @@ function variationLevel(entry) {
 
 // First move of the innermost variation containing entry (entry itself if it starts one), or null on the main line.
 function variationHead(entry) {
-  for (let node = entry; parentOf(node); node = parentOf(node)) {
+  for (let node = entry; tree.parentOf(node); node = tree.parentOf(node)) {
     if (isSideVariation(node)) return node;
   }
   return null;
 }
 
 function toggleMoveGlyph(entry, glyphId) {
-  if (!entry.san || !MOVE_GLYPH_BY_ID.has(glyphId)) return;
-  entry.moveGlyph = entry.moveGlyph === glyphId ? null : glyphId;
-  refresh();
+  if (tree.toggleMoveGlyph(entry, glyphId)) refresh();
 }
 
 function togglePositionGlyph(entry, glyphId) {
-  if (!entry.san || !POSITION_GLYPH_BY_ID.has(glyphId)) return;
-  entry.positionGlyph = entry.positionGlyph === glyphId ? null : glyphId;
-  refresh();
+  if (tree.togglePositionGlyph(entry, glyphId)) refresh();
 }
 
 function closeMoveContextMenu() {
@@ -1320,34 +1219,13 @@ function addGlyphSection(label, glyphs, getCurrentId, onSelect, shortcutPrefix, 
   return sync;
 }
 
-// Moves the variation up one level: it becomes the main continuation of its parent move.
 function promoteVariation(entry) {
-  const parent = parentOf(entry);
-  if (!parent || parent.mainChildId === entry.id) return;
-  parent.mainChildId = entry.id;
-  refresh();
+  if (tree.promoteVariation(entry)) refresh();
 }
 
-// Makes the whole path from the game root to entry the main line: each ancestor step becomes
-// the main continuation of its parent. Every step swaps siblings, so all positions stay legal.
 function makeMainLine(entry) {
-  for (let node = entry; parentOf(node); node = parentOf(node)) {
-    parentOf(node).mainChildId = node.id;
-  }
+  tree.makeMainLine(entry);
   refresh();
-}
-
-function isInSubtree(root, entry) {
-  let current = entry;
-  while (current) {
-    if (current.id === root.id) return true;
-    current = parentOf(current);
-  }
-  return false;
-}
-
-function countSubtree(entry) {
-  return 1 + entry.children.reduce((count, child) => count + countSubtree(child), 0);
 }
 
 function closeDeleteDialog() {
@@ -1366,14 +1244,10 @@ function openConfirmDialog({ title, message, label, onConfirm }) {
 }
 
 function performDelete(entry) {
-  const parent = parentOf(entry);
+  const parent = tree.parentOf(entry);
   if (!parent) return;
-  const activeWasDeleted = isInSubtree(entry, currentNode());
-  parent.children = parent.children.filter((child) => child.id !== entry.id);
-  if (parent.mainChildId === entry.id) {
-    parent.mainChildId = parent.children[0]?.id || null;
-  }
-  reindexTree();
+  const activeWasDeleted = tree.isInSubtree(entry, currentNode());
+  tree.deleteSubtree(entry);
   if (activeWasDeleted) {
     currentNodeId = parent.id;
     currentFen = parent.fen;
@@ -1383,7 +1257,7 @@ function performDelete(entry) {
 }
 
 function deleteMove(entry) {
-  const count = countSubtree(entry);
+  const count = tree.countSubtree(entry);
   if (count === 1) {
     performDelete(entry);
     return;
@@ -1396,31 +1270,8 @@ function deleteMove(entry) {
   });
 }
 
-function hasAnnotations() {
-  let found = false;
-  const walk = (node) => {
-    if (found) return;
-    if (node.moveGlyph !== null || node.positionGlyph !== null || node.engineEval !== null || node.comment || node.shapes) {
-      found = true;
-      return;
-    }
-    node.children.forEach(walk);
-  };
-  walk(moveTree);
-  return found;
-}
-
-// Removes every move glyph, position glyph, engine-eval marker, comment and drawn shape from the game.
 function clearAnnotations() {
-  const walk = (node) => {
-    node.moveGlyph = null;
-    node.positionGlyph = null;
-    node.engineEval = null;
-    node.comment = '';
-    delete node.shapes;
-    node.children.forEach(walk);
-  };
-  walk(moveTree);
+  tree.clearAnnotations();
   refresh();
 }
 
@@ -1428,11 +1279,9 @@ function clearAnnotations() {
 function resetGame() {
   currentFen = START_FEN;
   game = positionFromFen(START_FEN);
-  moveTree = createRoot(START_FEN);
-  currentNodeId = moveTree.id;
+  tree.reset(START_FEN);
+  currentNodeId = tree.root.id;
   lastScrolledNodeId = null;
-  nextNodeId = 1;
-  reindexTree();
   resetMoveSelection();
   evalPanel.startEvaluationSession();
   evalPanel.setExplorerLichessSpeed('all', { run: false });
@@ -1652,11 +1501,9 @@ function importFen(fen) {
   currentFen = trimmed;
   game = parsed;
   flipped = color === 'b';
-  moveTree = createRoot(trimmed);
-  currentNodeId = moveTree.id;
+  tree.reset(trimmed);
+  currentNodeId = tree.root.id;
   lastScrolledNodeId = null;
-  nextNodeId = 1;
-  reindexTree();
   resetMoveSelection();
   evalPanel.startEvaluationSession();
   refresh();
@@ -1675,16 +1522,15 @@ function glyphsFromNags(nags = []) {
 // Copies the move tree of a parsed PGN node under `parent`. The first child of
 // each node is its main continuation; the others are variations. Every move is
 // replayed from its parent's FEN, so each branch gets its own positions.
-function importPgnChildren(source, parent) {
-  source.children.forEach((child, index) => {
+function importPgnChildren(imported, source, parent) {
+  source.children.forEach((child) => {
     const { san, comments = [], startingComments = [], nags = [] } = child.data;
     const position = positionFromFen(parent.fen);
     if (!position) throw new Error('Invalid position');
     const move = playSan(position, san);
     if (!move) throw new Error(`Illegal move ${san}`);
     const text = [...startingComments, ...comments].join(' ');
-    const entry = {
-      id: newNodeId(),
+    const entry = imported.addChild(parent, {
       fen: fenOf(position),
       san: move.san,
       from: move.from,
@@ -1696,12 +1542,8 @@ function importPgnChildren(source, parent) {
       engineEval: parseEngineEval(text),
       clock: parseClock(text),
       comment: parseCommentText(text),
-      children: [],
-      mainChildId: null,
-    };
-    parent.children.push(entry);
-    if (index === 0) parent.mainChildId = entry.id;
-    importPgnChildren(child, entry);
+    });
+    importPgnChildren(imported, child, entry);
   });
 }
 
@@ -1715,23 +1557,16 @@ function importPgn(pgn, playerColor = null) {
     if (!isValidFen(rootFen)) return false;
     if (!positionFromFen(rootFen)) return false;
 
-    const tree = createRoot(rootFen, metadataFromHeaders(tags));
-    const previousNextNodeId = nextNodeId;
-    nextNodeId = 1;
-    try {
-      importPgnChildren(parsed.moves, tree);
-    } catch (error) {
-      nextNodeId = previousNextNodeId;
-      throw error;
-    }
+    const imported = new MoveTree(rootFen, metadataFromHeaders(tags));
+    importPgnChildren(imported, parsed.moves, imported.root);
 
     // The mainline ends at the last node reached by following main children.
-    let parent = tree;
+    let parent = imported.root;
     while (parent.mainChildId) {
       parent = parent.children.find((child) => child.id === parent.mainChildId);
     }
 
-    moveTree = tree;
+    tree.setRoot(imported.root);
     currentNodeId = parent.id;
     lastScrolledNodeId = null;
     currentFen = parent.fen;
@@ -1741,7 +1576,6 @@ function importPgn(pgn, playerColor = null) {
     } else {
       flipped = rootFen.split(/\s+/)[1] === 'b';
     }
-    reindexTree();
     resetMoveSelection();
     evalPanel.startEvaluationSession();
     refresh();
@@ -1760,7 +1594,7 @@ function closeImportDialog() {
 function openImportDialog() {
   importInput.value = '';
   importError.hidden = true;
-  const willOverride = moveTree.children.length > 0 || currentFen !== START_FEN;
+  const willOverride = tree.root.children.length > 0 || currentFen !== START_FEN;
   importWarning.hidden = !willOverride;
   importDialog.hidden = false;
   importBtn.setAttribute('aria-expanded', 'true');
@@ -1773,7 +1607,7 @@ function closeGamesDialog() {
 }
 
 function openGamesDialog() {
-  const willOverride = moveTree.children.length > 0 || currentFen !== START_FEN;
+  const willOverride = tree.root.children.length > 0 || currentFen !== START_FEN;
   gamesWarning.hidden = !willOverride;
   gamesDialog.hidden = false;
   gamesBtn.setAttribute('aria-expanded', 'true');
@@ -1982,7 +1816,7 @@ function openBoardEditor() {
   buildBoardEditorPalette();
   setBoardEditorPosition(currentFen);
   setBoardEditorTool(null);
-  const willOverride = moveTree.children.length > 0 || currentFen !== START_FEN;
+  const willOverride = tree.root.children.length > 0 || currentFen !== START_FEN;
   boardEditorWarning.hidden = !willOverride;
   boardEditorDialog.hidden = false;
   boardEditorClose.focus();
@@ -2331,7 +2165,7 @@ document.addEventListener('click', (event) => {
 if (clearMovesBtn) {
   clearMovesBtn.addEventListener('click', () => {
     closeMoreMenu();
-    if (moveTree.children.length === 0 && currentFen === START_FEN) return;
+    if (tree.root.children.length === 0 && currentFen === START_FEN) return;
     openConfirmDialog({
       title: 'Reset board?',
       message: 'Deletes all moves and resets the board to the starting position. This cannot be undone.',
@@ -2565,7 +2399,7 @@ document.addEventListener('keydown', (event) => {
   if (!event.ctrlKey && !event.metaKey && !event.altKey) {
     if (event.key === 'ArrowLeft') {
       event.preventDefault();
-      const parent = parentOf(currentNode());
+      const parent = tree.parentOf(currentNode());
       if (parent) goto(parent.id);
     } else if (event.key === 'ArrowRight') {
       event.preventDefault();
@@ -2620,7 +2454,7 @@ function formatMoveToken(node, forceNumber, includeAnnotations = true) {
 // the other children of a main-line move are emitted right after that move.
 // Variation roots are not main children, so their siblings are not emitted
 // again inside the variation (that would recurse forever).
-function formatLine(first, parent, forceNumber = true, firstIsMain = true, mainOf = mainChildOf, includeVariations = true, includeAnnotations = true) {
+function formatLine(first, parent, forceNumber = true, firstIsMain = true, mainOf = (node) => tree.mainChildOf(node), includeVariations = true, includeAnnotations = true) {
   const tokens = [];
   let node = first;
   let owner = parent;
@@ -2643,9 +2477,9 @@ function formatLine(first, parent, forceNumber = true, firstIsMain = true, mainO
 function buildPgn(options = {}) {
   const includeVariations = options.includeVariations !== false;
   const includeAnnotations = options.includeAnnotations !== false;
-  const { lines, termination } = pgnHeaderLines(moveTree);
-  const main = mainChildOf(moveTree);
-  const movetext = main ? formatLine(main, moveTree, true, true, mainChildOf, includeVariations, includeAnnotations).join(' ') : '';
+  const { lines, termination } = pgnHeaderLines(tree.root);
+  const main = tree.mainChildOf(tree.root);
+  const movetext = main ? formatLine(main, tree.root, true, true, (node) => tree.mainChildOf(node), includeVariations, includeAnnotations).join(' ') : '';
   return assemblePgn(lines, movetext, termination);
 }
 
@@ -2653,7 +2487,7 @@ function buildPgn(options = {}) {
 if (annotateBtn) {
   annotateBtn.addEventListener('click', (event) => {
     const entry = currentNode();
-    if (entry === moveTree) return;
+    if (entry === tree.root) return;
     openMoveContextMenu(event, entry);
   });
 }
@@ -3075,7 +2909,7 @@ function formatTimeControl(value) {
 // is nothing to show.
 function renderMetaPanel() {
   if (!metaPanelEl) return;
-  const meta = moveTree?.metadata || {};
+  const meta = tree.root?.metadata || {};
   const white = metaValue(meta.White);
   const black = metaValue(meta.Black);
   const fields = {
@@ -3155,21 +2989,18 @@ function loadState() {
       return node.children.every((child) => isValidNode(child));
     };
     if (!isValidNode(saved.moveTree, true)) return false;
-    moveTree = saved.moveTree;
-    if (!moveTree.metadata || typeof moveTree.metadata !== 'object') moveTree.metadata = {};
-    nextNodeId = 1;
-    reindexTree();
-    currentNodeId = nodeById.has(saved.currentNodeId) ? saved.currentNodeId : moveTree.id;
+    if (!saved.moveTree.metadata || typeof saved.moveTree.metadata !== 'object') saved.moveTree.metadata = {};
+    tree.setRoot(saved.moveTree);
+    currentNodeId = tree.hasNode(saved.currentNodeId) ? saved.currentNodeId : tree.root.id;
   } else {
     if (!Array.isArray(saved.timeline) || saved.timeline.length === 0) return false;
     if (!saved.timeline.every((entry) => entry && isValidFen(entry.fen))) return false;
-    moveTree = createRoot(saved.timeline[0].fen);
-    let parent = moveTree;
-    nextNodeId = 1;
+    tree.reset(saved.timeline[0].fen);
+    let parent = tree.root;
     saved.timeline.slice(1).forEach((entry) => {
       const child = {
         ...entry,
-        id: newNodeId(),
+        id: tree.newNodeId(),
         promotion: entry.promotion || null,
         children: [],
         mainChildId: null,
@@ -3178,9 +3009,9 @@ function loadState() {
       parent.mainChildId = child.id;
       parent = child;
     });
-    reindexTree();
+    tree.reindex();
     const legacyCursor = Number.isInteger(saved.cursor) ? saved.cursor : saved.timeline.length - 1;
-    const legacyPath = [moveTree, ...Array.from(nodeById.values()).filter((node) => node.id !== moveTree.id)];
+    const legacyPath = tree.nodes();
     currentNodeId = legacyPath[Math.max(0, Math.min(legacyCursor, legacyPath.length - 1))].id;
   }
 
@@ -3195,10 +3026,8 @@ function loadState() {
 if (!loadState()) {
   currentFen = START_FEN;
   game = positionFromFen(START_FEN);
-  moveTree = createRoot(START_FEN);
-  currentNodeId = moveTree.id;
-  nextNodeId = 1;
-  reindexTree();
+  tree.reset(START_FEN);
+  currentNodeId = tree.root.id;
 }
 initMovesSettings(moveLayout, (value) => {
   moveLayout = value;
