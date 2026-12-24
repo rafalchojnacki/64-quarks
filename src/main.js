@@ -56,6 +56,7 @@ const MOVE_GLYPH_IDS = MOVE_GLYPHS.map((glyph) => glyph.id);
 const POSITION_GLYPH_IDS = POSITION_GLYPHS.map((glyph) => glyph.id);
 
 const importBtn = document.getElementById('import-btn');
+const flipBtn = document.getElementById('flip-btn');
 const moreBtn = document.getElementById('more-btn');
 const moreMenu = document.getElementById('more-menu');
 const clearMovesBtn = document.getElementById('more-clear-moves');
@@ -2056,6 +2057,13 @@ function closeMoreMenu() {
   moreBtn.setAttribute('aria-expanded', 'false');
 }
 
+function flipBoard() {
+  flipped = !flipped;
+  refresh();
+}
+
+flipBtn.addEventListener('click', flipBoard);
+
 moreBtn.addEventListener('click', () => {
   const open = moreMenu.hidden;
   moreMenu.hidden = !open;
@@ -2288,8 +2296,7 @@ document.addEventListener('keydown', (event) => {
     return;
   }
   if (event.key.toLowerCase() === 'f') {
-    flipped = !flipped;
-    refresh();
+    flipBoard();
     return;
   }
   const digitIndex = digitIndexFromEvent(event);
