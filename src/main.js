@@ -1,9 +1,7 @@
 import {
   KEY_PREFIX,
   getBool,
-  getString,
   setBool,
-  setString,
 } from './storage.js';
 import { createStatePersistence } from './persistence.js';
 import { createBoardEditor } from './board-editor.js';
@@ -15,7 +13,6 @@ import {
   isGameOver as isGameOverPosition,
   isValidFen,
   legalMoves,
-  piecesOf,
   playLegal,
   playUci,
   positionFromFen,
@@ -36,16 +33,17 @@ import { fetchLichessAccount, fetchLichessGames, LichessError } from './eval/lic
 import { createDialog, createDropdown } from './ui.js';
 import {
   buildPgn,
-  formatClockDisplay,
   parsePgnGame,
 } from './pgn.js';
-import { materialOf, valueOfCounts } from './material.js';
 import { initSidebarSplit } from './sidebar-split.js';
 import { initMovesSettings, loadMoveLayout } from './move-layout.js';
 import { createMoveList } from './move-list.js';
 import { createMoveContextMenu } from './context-menu.js';
 import { createTimer } from './timer.js';
 import { createMetaPanel, formatTimeControl } from './meta-panel.js';
+import { createThemes } from './themes.js';
+import { createShortcuts } from './shortcuts.js';
+import { createBoardView, engineArrowShapes, SHAPE_BRUSHES } from './board.js';
 
 import {
   MoveTree,
@@ -92,8 +90,6 @@ const deleteConfirm = document.getElementById('delete-confirm');
 const promotionOverlay = document.getElementById('promotion');
 const promotionMenu = document.getElementById('promotion-menu');
 
-const FILES = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'];
-const RANKS = ['8', '7', '6', '5', '4', '3', '2', '1'];
 const PROMOTION_PIECES = ['q', 'r', 'b', 'n'];
 const PROMOTION_NAMES = { q: 'Queen', r: 'Rook', b: 'Bishop', n: 'Knight' };
 
@@ -121,12 +117,17 @@ const moveListView = createMoveList({
   onGoto: (id) => goto(id),
   onContextMenu: (event, entry) => moveMenu.open(event, entry),
 });
-let pendingImportChord = false;
-let pendingImportChordTimeout = null;
 let showDests = getBool(`${KEY_PREFIX}showDests`, true);
 let showLastMove = getBool(`${KEY_PREFIX}showLastMove`, true);
 let showStrips = getBool(`${KEY_PREFIX}showStrips`, true);
-let currentPieces = getString(`${KEY_PREFIX}pieces`, null) || 'staunty';
+const themes = createThemes({
+  root: document.documentElement,
+  elements: {
+    themeButtons: document.querySelectorAll('[data-theme-value]'),
+    pieceButtons: document.querySelectorAll('[data-piece-value]'),
+  },
+  baseUrl: import.meta.env.BASE_URL,
+});
 const statePersistence = createStatePersistence();
 
 const turnColor = (fen) => (sideToMoveOfFen(fen) === 'w' ? 'white' : 'black');
@@ -157,17 +158,6 @@ function syncMoveSelection() {
   }
 }
 
-// Chessground's default colors, with slimmer lines (its default lineWidth is 10).
-const SHAPE_BRUSHES = {
-  green: { key: 'g', color: '#15781B', opacity: 1, lineWidth: 7 },
-  red: { key: 'r', color: '#882020', opacity: 1, lineWidth: 7 },
-  blue: { key: 'b', color: '#003088', opacity: 1, lineWidth: 7 },
-  yellow: { key: 'y', color: '#e68f00', opacity: 1, lineWidth: 7 },
-  // Engine lines. Best line is black, the rest grey.
-  black: { key: 'bk', color: '#000000', opacity: 1, lineWidth: 7 },
-  grey: { key: 'gy', color: '#5f6570', opacity: 1, lineWidth: 7 },
-};
-
 const ground = Chessground(boardEl, {
   fen: START_FEN,
   coordinates: false,
@@ -188,15 +178,6 @@ function span(text) {
   const el = document.createElement('span');
   el.textContent = text;
   return el;
-}
-
-function renderCoords(orientation) {
-  const horizontal = orientation === 'white' ? FILES : [...FILES].reverse();
-  const vertical = orientation === 'white' ? RANKS : [...RANKS].reverse();
-  coordsFilesTop.replaceChildren(...horizontal.map(span));
-  coordsFilesBottom.replaceChildren(...horizontal.map(span));
-  coordsRanksLeft.replaceChildren(...vertical.map(span));
-  coordsRanksRight.replaceChildren(...vertical.map(span));
 }
 
 function setTurn(turn) {
@@ -228,112 +209,16 @@ function onShapesChange(shapes) {
   saveState();
 }
 
-// Engine lines are drawn as grey arrows, with the same brush as drawn arrows.
-// No per-shape width: a custom width would rename the arrowhead marker and lose its styling.
-function engineArrowShapes(lines) {
-  return lines.slice(0, 6).flatMap((line, index) => {
-    const uci = line.pv[0];
-    if (!uci) return [];
-    return [
-      {
-        orig: uci.slice(0, 2),
-        dest: uci.slice(2, 4),
-        brush: index === 0 ? 'black' : 'grey',
-      },
-    ];
-  });
-}
-
-// Each arrow's shaft fades in from a lighter tint at its tail to its brush color at the head.
-// Chessground draws arrows as flat-colored lines, so one gradient per arrow is kept in sync
-// with the line's own x1,y1 (tail) and x2,y2 (head) coordinates.
-// Maps each brush color to its name. The name picks the theme.css colors for light and dark pages.
-const ARROW_BRUSH_NAMES = {
-  '#15781B': 'green',
-  '#882020': 'red',
-  '#003088': 'blue',
-  '#e68f00': 'yellow',
-  '#000000': 'black',
-  '#5f6570': 'grey',
-};
-const arrowTailDefs = document.getElementById('arrow-tail-defs');
-const SVG_NS = 'http://www.w3.org/2000/svg';
-
-function paintArrowTails() {
-  const lines = [...boardEl.querySelectorAll('.cg-shapes line')];
-  lines.forEach((line, index) => {
-    // Remember the brush color, since the stroke attribute is replaced below.
-    const base = line.dataset.base ?? line.getAttribute('stroke');
-    if (!base) return;
-    line.dataset.base = base;
-
-    const id = `arrow-tail-${index}`;
-    let gradient = arrowTailDefs.querySelector(`#${id}`);
-    if (!gradient) {
-      gradient = document.createElementNS(SVG_NS, 'linearGradient');
-      gradient.id = id;
-      gradient.setAttribute('gradientUnits', 'userSpaceOnUse');
-      for (const offset of ['0', '1']) {
-        const stop = document.createElementNS(SVG_NS, 'stop');
-        stop.setAttribute('offset', offset);
-        stop.setAttribute('stop-opacity', '1');
-        gradient.appendChild(stop);
-      }
-      arrowTailDefs.appendChild(gradient);
-    }
-    gradient.setAttribute('x1', line.getAttribute('x1'));
-    gradient.setAttribute('y1', line.getAttribute('y1'));
-    gradient.setAttribute('x2', line.getAttribute('x2'));
-    gradient.setAttribute('y2', line.getAttribute('y2'));
-    const [tailStop, headStop] = gradient.querySelectorAll('stop');
-    // Colors come from theme.css (per page theme), selected by the brush name.
-    const name = ARROW_BRUSH_NAMES[base] ?? 'grey';
-    tailStop.setAttribute('class', `arrow-tail arrow-${name}`);
-    headStop.setAttribute('class', `arrow-head arrow-${name}`);
-    line.setAttribute('stroke', `url(#${id})`);
-    line.setAttribute('opacity', '1');
-  });
-  while (arrowTailDefs.children.length > lines.length) arrowTailDefs.lastElementChild.remove();
-}
-
-// Chessground redraws its shapes on its own (while dragging, on moves, on setShapes),
-// so the tails are repainted whenever arrow lines change.
-const arrowObserver = new MutationObserver(() => {
-  arrowObserver.disconnect();
-  paintArrowTails();
-  observeArrows();
+const boardView = createBoardView({
+  elements: {
+    board: boardEl,
+    coordsFilesTop, coordsRanksLeft, coordsRanksRight, coordsFilesBottom,
+    arrowTailDefs: document.getElementById('arrow-tail-defs'),
+    stripTop: document.getElementById('strip-top'),
+    stripBottom: document.getElementById('strip-bottom'),
+    main: document.querySelector('main'),
+  },
 });
-function observeArrows() {
-  arrowObserver.observe(boardEl, {
-    subtree: true,
-    childList: true,
-    attributes: true,
-    attributeFilter: ['x1', 'y1', 'x2', 'y2', 'stroke', 'opacity'],
-  });
-}
-observeArrows();
-
-const CAPTURE_ORDER = ['q', 'r', 'b', 'n', 'p'];
-const playerStrips = {
-  top: { el: document.getElementById('strip-top') },
-  bottom: { el: document.getElementById('strip-bottom') },
-};
-const mainEl = document.querySelector('main');
-
-// Per side, the piece types it has more of on the board than its opponent, as
-// { type: count }. Counted from the position, so promotions, en passant and
-// captures on any path are reflected without special cases. Keys are colours.
-function surplusOf(fen) {
-  const pos = positionFromFen(fen);
-  const { counts } = materialOf(pos ? piecesOf(pos) : []);
-  const surplus = { w: {}, b: {} };
-  for (const type of CAPTURE_ORDER) {
-    const diff = counts.w[type] - counts.b[type];
-    if (diff > 0) surplus.w[type] = diff;
-    else if (diff < 0) surplus.b[type] = -diff;
-  }
-  return surplus;
-}
 
 // Remaining time of `side`: the clock recorded after its most recent move on the path.
 function clockOnPath(node, side) {
@@ -341,44 +226,6 @@ function clockOnPath(node, side) {
     if (current.color === side && typeof current.clock === 'number') return current.clock;
   }
   return null;
-}
-
-function renderPlayerStrip(strip, side, node, surplus, turn) {
-  const opponent = side === 'w' ? 'b' : 'w';
-  const items = [];
-  for (const type of CAPTURE_ORDER) {
-    for (let i = 0; i < (surplus[side][type] || 0); i += 1) {
-      const icon = document.createElement('span');
-      icon.className = 'strip-piece';
-      icon.style.backgroundImage = `var(--piece-${side}${type.toUpperCase()})`;
-      items.push(icon);
-    }
-  }
-  const diff = valueOfCounts(surplus[side]) - valueOfCounts(surplus[opponent]);
-  if (diff > 0) {
-    const badge = document.createElement('span');
-    badge.className = 'strip-diff';
-    badge.textContent = `+${diff}`;
-    items.push(badge);
-  }
-  strip.el.querySelector('.strip-captures').replaceChildren(...items);
-
-  const clockEl = strip.el.querySelector('.strip-clock');
-  const clock = clockOnPath(node, side);
-  clockEl.textContent = formatClockDisplay(clock);
-  clockEl.hidden = clock === null;
-  strip.el.classList.toggle('is-active', turn === side);
-}
-
-function renderPlayerStrips(turn, ori) {
-  mainEl?.classList.toggle('strips-off', !showStrips);
-  if (!showStrips) return;
-  const node = currentNode();
-  const surplus = surplusOf(node.fen);
-  const bottomSide = ori === 'white' ? 'w' : 'b';
-  const topSide = bottomSide === 'w' ? 'b' : 'w';
-  renderPlayerStrip(playerStrips.top, topSide, node, surplus, turn);
-  renderPlayerStrip(playerStrips.bottom, bottomSide, node, surplus, turn);
 }
 
 function refresh() {
@@ -401,8 +248,14 @@ function refresh() {
       showDests,
     },
   });
-  renderCoords(ori);
-  renderPlayerStrips(turn === 'white' ? 'w' : 'b', ori);
+  boardView.renderCoords(ori);
+  boardView.renderPlayerStrips({
+    turn: turn === 'white' ? 'w' : 'b',
+    orientation: ori,
+    fen: entry.fen,
+    showStrips,
+    clockOf: (side) => clockOnPath(entry, side),
+  });
   setTurn(turn === 'white' ? 'w' : 'b');
   navFirst.disabled = entry.id === tree.root.id;
   navPrev.disabled = entry.id === tree.root.id;
@@ -626,7 +479,7 @@ function openPromotion(orig, dest, color) {
       btn.title = PROMOTION_NAMES[piece];
       btn.setAttribute('aria-label', PROMOTION_NAMES[piece]);
       const img = document.createElement('img');
-      img.src = `${import.meta.env.BASE_URL}piece/${currentPieces}/${color}${piece.toUpperCase()}.svg`;
+      img.src = `${import.meta.env.BASE_URL}piece/${themes.getPieceSet()}/${color}${piece.toUpperCase()}.svg`;
       img.alt = PROMOTION_NAMES[piece];
       btn.appendChild(img);
       btn.addEventListener('click', () => completePromotion(piece));
@@ -796,7 +649,7 @@ const boardEditor = createBoardEditor({
   Chessground,
   createDialog,
   createDropdown,
-  getPieceSet: () => currentPieces,
+  getPieceSet: () => themes.getPieceSet(),
   getAnalysisState: () => ({
     fen: currentFen,
     willOverride: tree.root.children.length > 0 || currentFen !== START_FEN,
@@ -887,18 +740,6 @@ deleteDialog.addEventListener('click', (event) => {
   if (event.target === deleteDialog) closeDeleteDialog();
 });
 
-function isEditableTarget(target) {
-  return (
-    target instanceof HTMLElement &&
-    (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName))
-  );
-}
-
-function digitIndexFromEvent(event) {
-  const match = /^(?:Digit|Numpad)([1-8])$/.exec(event.code || '');
-  return match ? Number(match[1]) - 1 : null;
-}
-
 function applyMoveGlyphShortcut(index) {
   const entry = currentNode();
   const glyphId = MOVE_GLYPH_IDS[index];
@@ -915,172 +756,31 @@ function applyPositionGlyphShortcut(index) {
   moveMenu.close();
 }
 
-document.addEventListener('keydown', (event) => {
-  if (event.key === 'Escape' && moveMenu.isOpen()) {
-    moveMenu.close();
-    return;
-  }
-  if (event.key === 'Escape' && pendingPromotion) {
-    cancelPromotion();
-    return;
-  }
-  if (isEditableTarget(event.target)) return;
-  if (pendingPromotion) return;
-
-  if (event.altKey && !event.ctrlKey && !event.shiftKey && !event.metaKey && event.key.toLowerCase() === 'g') {
-    event.preventDefault();
-    if (pendingTimerChord) {
-      pendingTimerChord = false;
-      if (pendingTimerChordTimeout) {
-        clearTimeout(pendingTimerChordTimeout);
-        pendingTimerChordTimeout = null;
-      }
-    }
-    pendingImportChord = true;
-    if (pendingImportChordTimeout) {
-      clearTimeout(pendingImportChordTimeout);
-    }
-    pendingImportChordTimeout = setTimeout(() => {
-      pendingImportChord = false;
-      pendingImportChordTimeout = null;
-    }, 800);
-    return;
-  }
-
-  if (event.altKey && !event.ctrlKey && !event.shiftKey && !event.metaKey && event.key.toLowerCase() === 't') {
-    event.preventDefault();
-    if (pendingImportChord) {
-      pendingImportChord = false;
-      if (pendingImportChordTimeout) {
-        clearTimeout(pendingImportChordTimeout);
-        pendingImportChordTimeout = null;
-      }
-    }
-    pendingTimerChord = true;
-    if (pendingTimerChordTimeout) {
-      clearTimeout(pendingTimerChordTimeout);
-    }
-    pendingTimerChordTimeout = setTimeout(() => {
-      pendingTimerChord = false;
-      pendingTimerChordTimeout = null;
-    }, 800);
-    return;
-  }
-
-  if (pendingTimerChord && !event.ctrlKey && !event.altKey && !event.metaKey) {
-    const k = event.key.toLowerCase();
-    if (k === 'r') {
-      event.preventDefault();
-      pendingTimerChord = false;
-      if (pendingTimerChordTimeout) {
-        clearTimeout(pendingTimerChordTimeout);
-        pendingTimerChordTimeout = null;
-      }
-      timer.restart();
-      return;
-    }
-    if (k === 'c') {
-      event.preventDefault();
-      pendingTimerChord = false;
-      if (pendingTimerChordTimeout) {
-        clearTimeout(pendingTimerChordTimeout);
-        pendingTimerChordTimeout = null;
-      }
-      timer.reset();
-      return;
-    }
-    if (k === 's') {
-      event.preventDefault();
-      pendingTimerChord = false;
-      if (pendingTimerChordTimeout) {
-        clearTimeout(pendingTimerChordTimeout);
-        pendingTimerChordTimeout = null;
-      }
-      if (!timer.isRunning()) {
-        timer.start();
-      }
-      return;
-    }
-    if (k === 'p') {
-      event.preventDefault();
-      pendingTimerChord = false;
-      if (pendingTimerChordTimeout) {
-        clearTimeout(pendingTimerChordTimeout);
-        pendingTimerChordTimeout = null;
-      }
-      timer.pause();
-      return;
-    }
-    if (k === 't') {
-      event.preventDefault();
-      pendingTimerChord = false;
-      if (pendingTimerChordTimeout) {
-        clearTimeout(pendingTimerChordTimeout);
-        pendingTimerChordTimeout = null;
-      }
-      timer.togglePanel();
-      return;
-    }
-    pendingTimerChord = false;
-    if (pendingTimerChordTimeout) {
-      clearTimeout(pendingTimerChordTimeout);
-      pendingTimerChordTimeout = null;
-    }
-  }
-
-  if (pendingImportChord && !event.ctrlKey && !event.altKey && !event.metaKey) {
-    if (event.key.toLowerCase() === 'i') {
-      event.preventDefault();
-      pendingImportChord = false;
-      if (pendingImportChordTimeout) {
-        clearTimeout(pendingImportChordTimeout);
-        pendingImportChordTimeout = null;
-      }
-      openImportDialog();
-      return;
-    }
-    pendingImportChord = false;
-    if (pendingImportChordTimeout) {
-      clearTimeout(pendingImportChordTimeout);
-      pendingImportChordTimeout = null;
-    }
-  }
-
-  if (event.key.toLowerCase() === 'e' && !event.ctrlKey && !event.metaKey && !event.altKey && !event.shiftKey) {
-    if (isEditableTarget(event.target)) return;
-    event.preventDefault();
-    if (!event.repeat) evalPanel.toggleEnabled();
-    return;
-  }
-  if (event.key.toLowerCase() === 'f') {
-    flipBoard();
-    return;
-  }
-  const digitIndex = digitIndexFromEvent(event);
-  if (digitIndex !== null && !event.ctrlKey && !event.metaKey && !event.altKey) {
-    event.preventDefault();
-    if (!event.repeat) {
-      if (event.shiftKey) applyPositionGlyphShortcut(digitIndex);
-      else applyMoveGlyphShortcut(digitIndex);
-    }
-    return;
-  }
-  if (!event.ctrlKey && !event.metaKey && !event.altKey) {
-    if (event.key === 'ArrowLeft') {
-      event.preventDefault();
+createShortcuts({
+  actions: {
+    isMoveMenuOpen: () => moveMenu.isOpen(),
+    closeMoveMenu: () => moveMenu.close(),
+    isPromotionPending: () => Boolean(pendingPromotion),
+    cancelPromotion,
+    openImport: openImportDialog,
+    toggleEval: () => evalPanel.toggleEnabled(),
+    flipBoard,
+    applyMoveGlyph: applyMoveGlyphShortcut,
+    applyPositionGlyph: applyPositionGlyphShortcut,
+    timerStart: () => {
+      if (!timer.isRunning()) timer.start();
+    },
+    timerPause: () => timer.pause(),
+    timerRestart: () => timer.restart(),
+    timerReset: () => timer.reset(),
+    timerTogglePanel: () => timer.togglePanel(),
+    goParent: () => {
       const parent = tree.parentOf(currentNode());
       if (parent) goto(parent.id);
-    } else if (event.key === 'ArrowRight') {
-      event.preventDefault();
-      gotoSelectedChild();
-    } else if (event.key === 'ArrowUp') {
-      event.preventDefault();
-      moveListView.cycleSelection(-1);
-    } else if (event.key === 'ArrowDown') {
-      event.preventDefault();
-      moveListView.cycleSelection(1);
-    }
-  }
+    },
+    goChild: () => gotoSelectedChild(),
+    cycleMove: (delta) => moveListView.cycleSelection(delta),
+  },
 });
 
 // Same menu as right-clicking a move, for the current move. The root position has no move to annotate.
@@ -1238,8 +938,6 @@ const timer = createTimer({
   },
 });
 
-let pendingTimerChord = false;
-let pendingTimerChordTimeout = null;
 
 const settingsToggle = document.getElementById('settings-toggle');
 const settingsMenu = document.getElementById('settings-menu');
@@ -1250,50 +948,6 @@ const metaPanelEl = document.getElementById('meta-panel');
 const metaPanel = createMetaPanel({
   elements: { panel: metaPanelEl },
   getMetadata: () => tree.root?.metadata || {},
-});
-const themeButtons = document.querySelectorAll('[data-theme-value]');
-
-function applyTheme(theme) {
-  document.documentElement.dataset.theme = theme;
-  setString(`${KEY_PREFIX}theme`, theme);
-  themeButtons.forEach((btn) => {
-    btn.setAttribute('aria-pressed', String(btn.dataset.themeValue === theme));
-  });
-}
-
-let savedTheme = getString(`${KEY_PREFIX}theme`, null) || 'walnut';
-if (savedTheme === 'blue' || savedTheme === 'modern') savedTheme = 'navy';
-if (savedTheme === 'classic' || savedTheme === 'brown' || savedTheme === 'wood') savedTheme = 'walnut';
-if (savedTheme === 'gray' || savedTheme === 'mono') savedTheme = 'graphite';
-if (savedTheme === 'light') savedTheme = 'birch';
-if (savedTheme !== 'walnut' && savedTheme !== 'navy' && savedTheme !== 'graphite' && savedTheme !== 'birch' && savedTheme !== 'paper') savedTheme = 'walnut';
-applyTheme(savedTheme);
-
-themeButtons.forEach((btn) => {
-  btn.addEventListener('click', () => applyTheme(btn.dataset.themeValue));
-});
-
-const pieceButtons = document.querySelectorAll('[data-piece-value]');
-const PIECE_ABBREVS = ['wP', 'wN', 'wB', 'wR', 'wQ', 'wK', 'bP', 'bN', 'bB', 'bR', 'bQ', 'bK'];
-const VALID_PIECES = ['staunty', 'maestro', 'cburnett'];
-
-function applyPieces(set) {
-  if (!VALID_PIECES.includes(set)) set = 'staunty';
-  currentPieces = set;
-  document.documentElement.dataset.pieces = set;
-  for (const abbrev of PIECE_ABBREVS) {
-    document.documentElement.style.setProperty(`--piece-${abbrev}`, `url('${import.meta.env.BASE_URL}piece/${set}/${abbrev}.svg')`);
-  }
-  setString(`${KEY_PREFIX}pieces`, set);
-  pieceButtons.forEach((btn) => {
-    btn.setAttribute('aria-pressed', String(btn.dataset.pieceValue === set));
-  });
-}
-
-applyPieces(currentPieces);
-
-pieceButtons.forEach((btn) => {
-  btn.addEventListener('click', () => applyPieces(btn.dataset.pieceValue));
 });
 
 const settingsDropdown = createDropdown({
