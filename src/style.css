@@ -1318,6 +1318,334 @@ main {
   border-color: var(--accent);
 }
 
+.board-editor-dialog .import-dialog-panel {
+  width: min(100%, 680px);
+}
+
+/* Board on the left; controls in the same row, so their bottom edge can line up
+   with the board's bottom edge. The buttons row sits under the board. */
+.board-editor-body {
+  display: grid;
+  grid-template-columns: minmax(0, 360px) minmax(0, 1fr);
+  column-gap: 18px;
+  row-gap: 10px;
+  align-items: start;
+  margin-top: 14px;
+}
+
+.board-editor-setup {
+  grid-column: 1 / -1;
+  grid-row: 3;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  gap: 8px;
+}
+
+#board-editor-analyze {
+  margin-left: auto;
+}
+
+.board-editor-fen {
+  grid-column: 1 / -1;
+  grid-row: 2;
+  width: 100%;
+  padding: 6px 10px;
+  color: var(--text-main);
+  font: 13px/1.4 "Geist Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  background: var(--panel-bg, var(--glass-bg));
+  border: 1px solid var(--glass-border);
+  border-radius: 7px;
+  outline: none;
+}
+
+.board-editor-fen:focus-visible {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--focus-ring);
+}
+
+.board-editor-fen[aria-invalid="true"] {
+  border-color: #e05656;
+}
+
+/* Same dropdown look as the explorer pickers; sized to fit the controls column. */
+.board-editor-ep {
+  width: 120px;
+}
+
+.board-editor-ep .eval-dd-btn,
+.board-editor-ep .eval-dd-item {
+  font-family: "Geist Sans", sans-serif;
+  font-size: 13px;
+}
+
+.board-editor-ep .eval-dd-item {
+  color: var(--text-main);
+}
+
+
+@media (max-width: 640px) {
+  .board-editor-body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  #board-editor-board,
+  .board-editor-controls,
+  .board-editor-setup {
+    grid-column: 1;
+  }
+
+  .board-editor-controls {
+    grid-row: 2;
+    align-self: auto;
+  }
+
+  .board-editor-fen {
+    grid-column: 1;
+    grid-row: 3;
+  }
+
+  .board-editor-setup {
+    grid-row: 4;
+  }
+}
+
+.board-editor-setup button {
+  padding: 7px 11px;
+  color: var(--text-main);
+  font: inherit;
+  font-size: 13px;
+  background: transparent;
+  border: 1px solid var(--glass-border);
+  border-radius: 7px;
+  cursor: pointer;
+}
+
+.board-editor-setup button:hover:not(:disabled) {
+  background: var(--hover-bg);
+}
+
+.board-editor-setup button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+#board-editor-board {
+  grid-column: 1;
+  grid-row: 1;
+  width: 100%;
+  aspect-ratio: 1;
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+#board-editor-board cg-wrap {
+  width: 100%;
+  height: 100%;
+}
+
+.board-editor-controls {
+  grid-column: 2;
+  grid-row: 1;
+  align-self: stretch;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+/* Side to move and castling sit at the bottom of the controls column. */
+.board-editor-options {
+  margin-top: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.board-editor-palette {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 4px;
+}
+
+.board-editor-palette button {
+  color: var(--text-main);
+  font: inherit;
+  font-size: 13px;
+  background: transparent;
+  border: 1px solid var(--glass-border);
+  border-radius: 7px;
+  cursor: pointer;
+}
+
+.board-editor-palette button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 3px;
+  aspect-ratio: 1;
+}
+
+.board-editor-palette img,
+.board-editor-palette svg {
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.board-editor-palette button:hover {
+  background: var(--hover-bg);
+}
+
+/* Erase is a tool, not a piece: smaller and dimmer than the piece images. */
+.board-editor-palette #board-editor-erase svg {
+  width: 52%;
+  height: 52%;
+  color: var(--text-main);
+  opacity: 0.8;
+}
+
+.board-editor-palette #board-editor-erase[aria-pressed="true"] svg {
+  color: var(--text-main);
+  opacity: 1;
+}
+
+.board-editor-palette button[aria-pressed="true"] {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px var(--focus-ring);
+}
+
+.board-editor-field {
+  margin: 0;
+  padding: 0;
+  border: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+}
+
+.board-editor-field legend {
+  width: 100%;
+  padding: 0;
+  margin-bottom: 4px;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.board-editor-field label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--text-main);
+}
+
+.board-editor-field label:has(input:disabled) {
+  opacity: 0.4;
+}
+
+.board-editor-field label {
+  cursor: pointer;
+}
+
+.board-editor-field input[type="radio"],
+.board-editor-field input[type="checkbox"] {
+  appearance: none;
+  -webkit-appearance: none;
+  flex: 0 0 auto;
+  width: 13px;
+  height: 13px;
+  margin: 0;
+  display: inline-grid;
+  place-content: center;
+  background: transparent;
+  border: 1px solid var(--glass-border);
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.board-editor-field input[type="radio"] {
+  border-radius: 50%;
+}
+
+.board-editor-field input[type="radio"]:hover:not(:disabled),
+.board-editor-field input[type="checkbox"]:hover:not(:disabled) {
+  background: var(--hover-bg);
+}
+
+.board-editor-field input:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px var(--focus-ring);
+}
+
+.board-editor-field input[type="checkbox"]::before,
+.board-editor-field input[type="radio"]::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  transform: scale(0);
+  transition: transform 0.12s ease;
+  background: var(--on-accent);
+}
+
+.board-editor-field input[type="checkbox"]::before {
+  /* Right and bottom borders of a box, rotated 45deg: a check mark centred in the box. */
+  width: 4px;
+  height: 7px;
+  border-right: 1.5px solid var(--on-accent);
+  border-bottom: 1.5px solid var(--on-accent);
+  background: none;
+  border-radius: 0;
+  transform: translateY(-2px) rotate(45deg) scale(0);
+}
+
+.board-editor-field input[type="radio"]::before {
+  border-radius: 50%;
+}
+
+.board-editor-field input:checked {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+.board-editor-field input:checked::before {
+  transform: scale(1);
+}
+
+.board-editor-field input[type="checkbox"]:checked::before {
+  transform: translateY(-2px) rotate(45deg) scale(1);
+}
+
+.board-editor-field input:disabled {
+  cursor: default;
+}
+
+.board-editor-dialog .board-editor-hint {
+  margin: 14px 0 0;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+/* Always reserves a line so showing a message does not shift the board. */
+.board-editor-dialog .board-editor-error {
+  /* Two lines, enough for the longest message. */
+  min-height: calc(2 * 1.4em);
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+#board-editor-analyze {
+  color: var(--on-accent);
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+#board-editor-analyze:hover:not(:disabled) {
+  background: var(--accent);
+  filter: brightness(1.08);
+}
+
 .import-source-group {
   margin: 18px 0;
 }

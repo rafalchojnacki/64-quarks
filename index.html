@@ -82,6 +82,10 @@
                     <svg class="more-caret" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M5 9h14l-7 7z" /></svg>
                   </button>
                   <div id="more-menu" class="more-menu" role="menu" aria-label="More actions" hidden>
+                    <button id="more-board-editor" type="button" role="menuitem">
+                      <svg viewBox="0 0 24 24" aria-hidden="true"><rect fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" x="3" y="3" width="18" height="18" rx="2" /><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M3 9h18M3 15h18M9 3v18M15 3v18" /></svg>
+                      <span>Board editor</span>
+                    </button>
                     <button id="more-clear-moves" type="button" role="menuitem">
                       <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" /><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M3 3v5h5" /></svg>
                       <span>Reset board</span>
@@ -386,6 +390,60 @@
             <div id="games-list" class="import-lichess-list"></div>
             <button id="games-more" type="button" class="import-lichess-more">Load more</button>
           </div>
+        </div>
+      </div>
+    </div>
+    <div id="board-editor-dialog" class="import-dialog board-editor-dialog" role="dialog" aria-modal="true" aria-labelledby="board-editor-title" hidden>
+      <div class="import-dialog-panel">
+        <button id="board-editor-close" type="button" class="import-dialog-close" aria-label="Close">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M6 6l12 12M18 6L6 18" /></svg>
+        </button>
+        <h2 id="board-editor-title">Board editor</h2>
+        <p id="board-editor-warning" class="import-warning" hidden>⚠ Analyzing will replace the current game</p>
+        <p class="board-editor-hint">Pick a piece, then click a square to place it. Drag pieces to move them, or drop them off the board to remove them.</p>
+        <div class="board-editor-body">
+          <div id="board-editor-board"></div>
+          <div class="board-editor-controls">
+            <div class="board-editor-palette" id="board-editor-palette" role="group" aria-label="Pieces">
+              <button id="board-editor-erase" type="button" data-tool="erase" title="Erase" aria-label="Erase" aria-pressed="false">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="m7 21-4.3-4.3c-1-1-1-2.5 0-3.4l9.6-9.6c1-1 2.5-1 3.4 0l5.6 5.6c1 1 1 2.5 0 3.4L13 21" /><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M22 21H7" /><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="m5 11 9 9" /></svg>
+              </button>
+            </div>
+            <p id="board-editor-error" class="import-error board-editor-error" role="status"></p>
+            <div class="board-editor-options">
+            <fieldset class="board-editor-field">
+              <legend>Side to move</legend>
+              <label><input type="radio" name="board-editor-side" value="w" checked /> White</label>
+              <label><input type="radio" name="board-editor-side" value="b" /> Black</label>
+            </fieldset>
+            <fieldset class="board-editor-field">
+              <legend>Castling</legend>
+              <label><input type="checkbox" data-castle="K" /> White O-O</label>
+              <label><input type="checkbox" data-castle="Q" /> White O-O-O</label>
+              <label><input type="checkbox" data-castle="k" /> Black O-O</label>
+              <label><input type="checkbox" data-castle="q" /> Black O-O-O</label>
+            </fieldset>
+            <fieldset class="board-editor-field board-editor-ep-field">
+              <legend>En passant</legend>
+              <div class="eval-dropdown board-editor-ep" id="board-editor-ep">
+                <button id="board-editor-ep-btn" type="button" class="eval-dd-btn" aria-haspopup="listbox" aria-expanded="false" aria-label="En passant file">
+                  <span id="board-editor-ep-label">None</span>
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M6 9l6 6 6-6" /></svg>
+                </button>
+                <ul id="board-editor-ep-list" class="eval-dd-list" role="listbox" aria-label="En passant file" hidden>
+                  <li class="eval-dd-item selected" role="option" aria-selected="true" data-value="-">None</li>
+                  <li class="eval-dd-item" role="option" data-value="a">a</li><li class="eval-dd-item" role="option" data-value="b">b</li><li class="eval-dd-item" role="option" data-value="c">c</li><li class="eval-dd-item" role="option" data-value="d">d</li><li class="eval-dd-item" role="option" data-value="e">e</li><li class="eval-dd-item" role="option" data-value="f">f</li><li class="eval-dd-item" role="option" data-value="g">g</li><li class="eval-dd-item" role="option" data-value="h">h</li>
+                </ul>
+              </div>
+            </fieldset>
+            </div>
+          </div>
+          <div class="board-editor-setup">
+            <button id="board-editor-start" type="button">Starting position</button>
+            <button id="board-editor-clear" type="button">Clear board</button>
+            <button id="board-editor-analyze" type="button">Analyze</button>
+          </div>
+          <input id="board-editor-fen" class="board-editor-fen" type="text" spellcheck="false" autocomplete="off" placeholder="FEN" aria-label="Position FEN" />
         </div>
       </div>
     </div>

@@ -75,6 +75,26 @@ const gamesWarning = document.getElementById('games-warning');
 const gamesStatus = document.getElementById('games-status');
 const gamesMore = document.getElementById('games-more');
 const gamesList = document.getElementById('games-list');
+const boardEditorBtn = document.getElementById('more-board-editor');
+const boardEditorDialog = document.getElementById('board-editor-dialog');
+const boardEditorClose = document.getElementById('board-editor-close');
+const boardEditorBoardEl = document.getElementById('board-editor-board');
+const boardEditorPalette = document.getElementById('board-editor-palette');
+const boardEditorEraseBtn = document.getElementById('board-editor-erase');
+const boardEditorSideInputs = [...document.querySelectorAll('input[name="board-editor-side"]')];
+const boardEditorCastleBoxes = [...document.querySelectorAll('#board-editor-dialog [data-castle]')];
+const boardEditorFenInput = document.getElementById('board-editor-fen');
+const boardEditorEpBtn = document.getElementById('board-editor-ep-btn');
+const boardEditorEpLabel = document.getElementById('board-editor-ep-label');
+const boardEditorEpList = document.getElementById('board-editor-ep-list');
+const boardEditorEpItems = [...boardEditorEpList.querySelectorAll('.eval-dd-item')];
+// The en passant file chosen in the dropdown, or '-' for None.
+let boardEditorEp = '-';
+const boardEditorWarning = document.getElementById('board-editor-warning');
+const boardEditorError = document.getElementById('board-editor-error');
+const boardEditorStartBtn = document.getElementById('board-editor-start');
+const boardEditorClearBtn = document.getElementById('board-editor-clear');
+const boardEditorAnalyzeBtn = document.getElementById('board-editor-analyze');
 let lichessGameCount = 10;
 const boardEl = document.getElementById('board');
 const moveIndicator = document.getElementById('move-indicator');
@@ -1796,6 +1816,227 @@ function openGamesDialog() {
   gamesClose.focus();
 }
 
+// Board editor: a modal Chessground board where the user places pieces, then
+// analyzes the result as a new analysis (replacing the current one, like Import).
+const BOARD_EDITOR_PIECE_TYPES = ['k', 'q', 'r', 'b', 'n', 'p'];
+const BOARD_EDITOR_PIECE_NAMES = { k: 'king', q: 'queen', r: 'rook', b: 'bishop', n: 'knight', p: 'pawn' };
+const BOARD_EDITOR_ROLES = { k: 'king', q: 'queen', r: 'rook', b: 'bishop', n: 'knight', p: 'pawn' };
+const BOARD_EDITOR_EMPTY_FEN = '8/8/8/8/8/8/8/8 w - - 0 1';
+// Where each castling right's king and rook must stand for the right to be usable.
+const CASTLE_KING_SQUARE = { K: 'e1', Q: 'e1', k: 'e8', q: 'e8' };
+const CASTLE_ROOK_SQUARE = { K: 'h1', Q: 'a1', k: 'h8', q: 'a8' };
+
+let boardEditorGround = null;
+// null (drag pieces), 'erase', or a palette code such as 'wk' or 'bp'.
+let boardEditorTool = null;
+
+// Map of square name to FEN piece letter, read from a FEN placement field.
+function placementSquares(placement) {
+  const squares = new Map();
+  placement.split('/').forEach((rankText, rankIndex) => {
+    let file = 0;
+    for (const ch of rankText) {
+      if (/\d/.test(ch)) {
+        file += Number(ch);
+      } else {
+        squares.set(`${FILES[file]}${8 - rankIndex}`, ch);
+        file += 1;
+      }
+    }
+  });
+  return squares;
+}
+
+// Whether en passant on `file` is possible: the side to move has a pawn beside the
+// opponent's pawn, which stands on the file in front of the target square. White to
+// move: black pawn on d5 (rank 5, origin d7 empty, target d6 empty) and a white pawn
+// on c5 or e5. Black to move: the mirror image on ranks 4, 3 and 2.
+function epAvailable(file, squares, side) {
+  const white = side === 'w';
+  const targetRank = white ? '6' : '3';
+  const pawnRank = white ? '5' : '4';
+  const originRank = white ? '7' : '2';
+  const opponentPawn = white ? 'p' : 'P';
+  const ownPawn = white ? 'P' : 'p';
+  if (squares.get(`${file}${pawnRank}`) !== opponentPawn) return false;
+  if (squares.has(`${file}${targetRank}`) || squares.has(`${file}${originRank}`)) return false;
+  const files = 'abcdefgh';
+  const index = files.indexOf(file);
+  return [index - 1, index + 1].some((neighbour) => {
+    const neighbourFile = files[neighbour];
+    return neighbourFile !== undefined && squares.get(`${neighbourFile}${pawnRank}`) === ownPawn;
+  });
+}
+
+// Reads the editor's board, side to move, castling and en passant into a full
+// FEN. Castling boxes whose king or rook is not on its home square are disabled
+// and ignored. An en passant file that is no longer possible is reset to None.
+function boardEditorState() {
+  const placement = boardEditorGround.getFen();
+  const squares = placementSquares(placement);
+  const side = boardEditorSideInputs.find((input) => input.checked)?.value ?? 'w';
+  let castling = '';
+  for (const box of boardEditorCastleBoxes) {
+    const flag = box.dataset.castle;
+    const white = flag === flag.toUpperCase();
+    const available =
+      squares.get(CASTLE_KING_SQUARE[flag]) === (white ? 'K' : 'k') &&
+      squares.get(CASTLE_ROOK_SQUARE[flag]) === (white ? 'R' : 'r');
+    box.disabled = !available;
+    if (available && box.checked) castling += flag;
+  }
+  let ep = '-';
+  for (const item of boardEditorEpItems) {
+    if (item.dataset.value === '-') continue;
+    // Only the files where a capture is possible are listed.
+    item.hidden = !epAvailable(item.dataset.value, squares, side);
+  }
+  if (boardEditorEp !== '-' && !epAvailable(boardEditorEp, squares, side)) {
+    setBoardEditorEp('-');
+  }
+  if (boardEditorEp !== '-') {
+    ep = `${boardEditorEp}${side === 'w' ? '6' : '3'}`;
+  }
+  return { squares, fen: `${placement} ${side} ${castling || '-'} ${ep} 0 1` };
+}
+
+function boardEditorProblem({ squares, fen }) {
+  const count = (letter) => [...squares.values()].filter((value) => value === letter).length;
+  if (count('K') !== 1 || count('k') !== 1) return 'Each side needs exactly one king.';
+  for (const [square, letter] of squares) {
+    if ((letter === 'P' || letter === 'p') && (square[1] === '1' || square[1] === '8')) {
+      return 'Pawns cannot stand on the first or last rank.';
+    }
+  }
+  if (!positionFromFen(fen)) return 'This position is illegal, for example because the side not to move is in check.';
+  return null;
+}
+
+function syncBoardEditor() {
+  if (!boardEditorGround) return;
+  const problem = boardEditorProblem(boardEditorState());
+  boardEditorError.textContent = problem ?? '';
+  boardEditorAnalyzeBtn.disabled = Boolean(problem);
+  // Keep the FEN field in step with the board, but never overwrite text being typed.
+  if (document.activeElement !== boardEditorFenInput) {
+    boardEditorFenInput.value = boardEditorState().fen;
+    boardEditorFenInput.removeAttribute('aria-invalid');
+  }
+  // Chessground caches the board's on-screen position for click mapping. Showing
+  // or hiding the message can move the board, so drop that cache after each sync.
+  boardEditorGround.state.dom.bounds.clear();
+}
+
+function setBoardEditorEp(value) {
+  boardEditorEp = value;
+  boardEditorEpLabel.textContent = boardEditorEpItems.find((item) => item.dataset.value === value)?.textContent ?? 'None';
+  for (const item of boardEditorEpItems) {
+    const selected = item.dataset.value === value;
+    item.classList.toggle('selected', selected);
+    item.setAttribute('aria-selected', String(selected));
+  }
+}
+
+function closeBoardEditorEp() {
+  boardEditorEpList.hidden = true;
+  boardEditorEpBtn.setAttribute('aria-expanded', 'false');
+}
+
+function setBoardEditorTool(tool) {
+  boardEditorTool = tool;
+  for (const btn of boardEditorPalette.querySelectorAll('button')) {
+    btn.setAttribute('aria-pressed', String(btn.dataset.tool === tool));
+  }
+  // While a tool is active, a press places or erases instead of dragging.
+  boardEditorGround.set({
+    movable: { free: !tool },
+    draggable: { enabled: !tool, deleteOnDropOff: true },
+  });
+}
+
+function buildBoardEditorPalette() {
+  const buttons = [];
+  for (const color of ['w', 'b']) {
+    for (const type of BOARD_EDITOR_PIECE_TYPES) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.dataset.tool = `${color}${type}`;
+      const label = `${color === 'w' ? 'White' : 'Black'} ${BOARD_EDITOR_PIECE_NAMES[type]}`;
+      btn.title = label;
+      btn.setAttribute('aria-label', label);
+      btn.setAttribute('aria-pressed', 'false');
+      const img = document.createElement('img');
+      img.src = `/piece/${currentPieces}/${color}${type.toUpperCase()}.svg`;
+      img.alt = '';
+      btn.appendChild(img);
+      buttons.push(btn);
+    }
+  }
+  // The erase button lives in the palette too, so it is kept as the last cell.
+  boardEditorPalette.replaceChildren(...buttons, boardEditorEraseBtn);
+}
+
+function onBoardEditorSquare(key) {
+  if (!boardEditorTool) return;
+  if (boardEditorTool === 'erase') {
+    boardEditorGround.setPieces(new Map([[key, undefined]]));
+  } else {
+    const color = boardEditorTool[0] === 'w' ? 'white' : 'black';
+    const role = BOARD_EDITOR_ROLES[boardEditorTool[1]];
+    boardEditorGround.setPieces(new Map([[key, { color, role }]]));
+  }
+  syncBoardEditor();
+}
+
+function createBoardEditorGround() {
+  boardEditorGround = Chessground(boardEditorBoardEl, {
+    fen: START_FEN,
+    orientation: 'white',
+    coordinates: false,
+    viewOnly: false,
+    selectable: { enabled: false },
+    movable: { free: true, color: 'both', events: { after: syncBoardEditor } },
+    draggable: { enabled: true, showGhost: true, deleteOnDropOff: true },
+    premovable: { enabled: false },
+    drawable: { enabled: false },
+    events: { select: onBoardEditorSquare, change: syncBoardEditor },
+  });
+}
+
+function setBoardEditorPosition(fen) {
+  const [placement, side = 'w', castling = '-', ep = '-'] = fen.trim().split(/\s+/);
+  boardEditorGround.set({ fen: placement });
+  for (const input of boardEditorSideInputs) input.checked = input.value === side;
+  for (const box of boardEditorCastleBoxes) box.checked = castling.includes(box.dataset.castle);
+  setBoardEditorEp(ep === '-' ? '-' : ep[0]);
+  syncBoardEditor();
+}
+
+function openBoardEditor() {
+  if (!boardEditorGround) createBoardEditorGround();
+  closeBoardEditorEp();
+  buildBoardEditorPalette();
+  setBoardEditorPosition(currentFen);
+  setBoardEditorTool(null);
+  const willOverride = moveTree.children.length > 0 || currentFen !== START_FEN;
+  boardEditorWarning.hidden = !willOverride;
+  boardEditorDialog.hidden = false;
+  boardEditorClose.focus();
+}
+
+function closeBoardEditor() {
+  boardEditorDialog.hidden = true;
+}
+
+function analyzeBoardEditorPosition() {
+  const { fen } = boardEditorState();
+  if (!importFen(fen)) {
+    boardEditorError.textContent = 'Could not analyze this position.';
+    return;
+  }
+  closeBoardEditor();
+}
+
 function importText() {
   const text = importInput.value.trim();
   if (importFen(text) || importPgn(text)) {
@@ -2052,6 +2293,51 @@ deleteConfirm.addEventListener('click', () => {
 
 importBtn.addEventListener('click', openImportDialog);
 
+// No close-on-backdrop-click here: a piece dragged off the board can release
+// over the backdrop, and the click would then close the editor.
+boardEditorBtn.addEventListener('click', () => {
+  closeMoreMenu();
+  openBoardEditor();
+});
+boardEditorClose.addEventListener('click', closeBoardEditor);
+boardEditorPalette.addEventListener('click', (event) => {
+  const btn = event.target.closest('button');
+  if (!btn) return;
+  setBoardEditorTool(boardEditorTool === btn.dataset.tool ? null : btn.dataset.tool);
+});
+boardEditorSideInputs.forEach((input) => input.addEventListener('change', syncBoardEditor));
+boardEditorCastleBoxes.forEach((box) => box.addEventListener('change', syncBoardEditor));
+// Typing a valid FEN moves the editor to that position; an invalid one is only flagged.
+boardEditorFenInput.addEventListener('input', () => {
+  const fen = boardEditorFenInput.value.trim();
+  if (!isValidFen(fen) || !positionFromFen(fen)) {
+    boardEditorFenInput.setAttribute('aria-invalid', 'true');
+    return;
+  }
+  boardEditorFenInput.removeAttribute('aria-invalid');
+  setBoardEditorPosition(fen);
+});
+boardEditorFenInput.addEventListener('blur', syncBoardEditor);
+boardEditorEpBtn.addEventListener('click', (event) => {
+  event.stopPropagation();
+  const open = boardEditorEpList.hidden;
+  boardEditorEpList.hidden = !open;
+  boardEditorEpBtn.setAttribute('aria-expanded', String(open));
+});
+boardEditorEpItems.forEach((item) => {
+  item.addEventListener('click', () => {
+    closeBoardEditorEp();
+    setBoardEditorEp(item.dataset.value);
+    syncBoardEditor();
+  });
+});
+document.addEventListener('click', (event) => {
+  if (!boardEditorEpList.hidden && !boardEditorEpBtn.parentElement.contains(event.target)) closeBoardEditorEp();
+});
+boardEditorStartBtn.addEventListener('click', () => setBoardEditorPosition(START_FEN));
+boardEditorClearBtn.addEventListener('click', () => setBoardEditorPosition(BOARD_EDITOR_EMPTY_FEN));
+boardEditorAnalyzeBtn.addEventListener('click', analyzeBoardEditorPosition);
+
 function closeMoreMenu() {
   moreMenu.hidden = true;
   moreBtn.setAttribute('aria-expanded', 'false');
@@ -2135,6 +2421,10 @@ function applyPositionGlyphShortcut(index) {
 }
 
 document.addEventListener('keydown', (event) => {
+  if (event.key === 'Escape' && !boardEditorDialog.hidden) {
+    closeBoardEditor();
+    return;
+  }
   if (event.key === 'Escape' && !importDialog.hidden) {
     closeImportDialog();
     return;
