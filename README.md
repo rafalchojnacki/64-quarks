@@ -7,8 +7,9 @@ move tree, and see engine lines with human-likelihood data.
 
 - Board with move tree, PGN import and export (parsed with chessops), and a timer.
 - Evaluation panel: Stockfish 18 (lite, WASM) lines with win/draw/loss.
-- Peer and Masters columns from the Lichess opening explorer (needs a token).
-  Peer data uses blitz games; the Masters database holds classical games only.
+- Peer data from the Lichess opening explorer needs a token. It uses games of the
+  loaded game's speed (from its time control; blitz when unknown). The Masters
+  database holds classical games only.
   Maia3 estimates are conditioned on a Lichess player rating and do not use the
   game's time control.
 - Maia3 human-move estimates where the database has too few games (marked `E`).
@@ -42,15 +43,31 @@ file in `public/` referenced under the base path. Optional `VITE_*_MODEL_SHA256`
 variables pin the bytes. The default host is an `r2.dev` URL, which Cloudflare
 rate-limits and does not recommend for production; use a custom domain there.
 
+## Architecture
+
+The module map, data flow, storage keys, model loading and stylesheet order are
+described in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+
 ## Run
 
-Requires Node.js 18+.
+Requires Node.js 22.12 or newer (Vitest 5 needs it; Vite 8 alone needs 20.19 or newer).
 
 ```sh
 npm install
 npm run dev      # development server
 npm run build    # production build in dist/
 ```
+
+## Development
+
+```sh
+npm test           # unit tests (Vitest)
+npm run lint       # ESLint
+npm run format:check   # Prettier check (informational)
+```
+
+GitHub Actions (`.github/workflows/ci.yml`) runs `npm ci`, lint, test and build
+on every push and pull request.
 
 ## License
 
