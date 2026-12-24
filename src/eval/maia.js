@@ -1,4 +1,4 @@
-import { isGameOver as isGameOverPosition, positionFromFen } from '../rules.js';
+import { isGameOverFen } from '../rules.js';
 import { swapWdl } from './format.js';
 
 // Hosted on a Cloudflare R2 bucket rather than bundled: the ~88 MiB model exceeds
@@ -84,7 +84,7 @@ export async function scoreMoves({ fen, moves, rating, ratings, probabilities = 
   const childInputs = [];
   const childIndex = [];
   moves.forEach((move, index) => {
-    if (!wdl || !move.childFen || isGameOver(move.childFen)) return;
+    if (!wdl || !move.childFen || isGameOverFen(move.childFen)) return;
     childInputs.push({ fen: move.childFen, selfElo: rating, oppoElo: rating });
     childIndex.push(index);
   });
@@ -141,9 +141,4 @@ export async function predictPositionWdl({ fen, rating }) {
   );
   if (result instanceof Error || !result?.wdl) return null;
   return result.wdl;
-}
-
-function isGameOver(fen) {
-  const pos = positionFromFen(fen);
-  return pos ? isGameOverPosition(pos) : false;
 }

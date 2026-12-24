@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { applyUci, formatPercent, formatScore, materialSummary, parseInfoLine, uciToSan } from '../src/eval/format.js';
+import { formatPercent, formatScore, parseInfoLine } from '../src/eval/format.js';
+import { applyUci, materialSummary, uciToSan } from '../src/rules.js';
 
 const START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
 

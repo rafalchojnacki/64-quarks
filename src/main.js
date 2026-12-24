@@ -4,12 +4,15 @@ import {
   fenOf,
   isCheck as positionInCheck,
   isGameOver as isGameOverPosition,
+  isValidFen,
   legalMoves,
   piecesOf,
   playLegal,
   playSan,
   playUci,
   positionFromFen,
+  sideToMoveOfFen,
+  START_FEN,
 } from './rules.js';
 import '@lichess-org/chessground/assets/chessground.base.css';
 import '@fontsource/geist-mono/400.css';
@@ -25,8 +28,6 @@ import { initSidebarSplit } from './sidebar-split.js';
 import { initMovesSettings, loadMoveLayout } from './move-layout.js';
 
 import { fetchLichessAccount, fetchLichessGames, LichessError } from './eval/lichess.js';
-
-const START_FEN = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
 
 const MOVE_GLYPHS = [
   { id: 1, symbol: '!', name: 'Good move' },
@@ -147,7 +148,7 @@ let showStrips = localStorage.getItem('64-quarks.showStrips') !== 'false';
 let currentPieces = localStorage.getItem('64-quarks.pieces') || 'staunty';
 const STATE_KEY = '64-quarks.state';
 
-const turnColor = (fen) => (fen.trim().split(/\s+/)[1] === 'w' ? 'white' : 'black');
+const turnColor = (fen) => (sideToMoveOfFen(fen) === 'w' ? 'white' : 'black');
 const orientation = () => (flipped ? 'black' : 'white');
 
 function createRoot(fen, metadata = {}) {
@@ -398,33 +399,6 @@ function renderCoords(orientation) {
 function setTurn(turn) {
   moveIndicator.classList.toggle('turn-white', turn === 'w');
   moveIndicator.classList.toggle('turn-black', turn === 'b');
-}
-
-function isValidFen(fen) {
-  const parts = fen.trim().split(/\s+/);
-  if (parts.length < 4 || parts.length > 6) return false;
-
-  const ranks = parts[0].split('/');
-  if (ranks.length !== 8) return false;
-
-  for (const rank of ranks) {
-    let count = 0;
-    for (const ch of rank) {
-      if (/[1-8]/.test(ch)) count += Number(ch);
-      else if (/[prnbqkPRNBQK]/.test(ch)) count += 1;
-      else return false;
-    }
-    if (count !== 8) return false;
-  }
-
-  if (!/^[wb]$/.test(parts[1])) return false;
-  if (!/^(KQ?k?q?|Q?k?q?|k?q?|-)$/.test(parts[2])) return false;
-  if (!/^(-|[a-h][36])$/.test(parts[3])) return false;
-
-  if (parts.length > 4 && !/^\d+$/.test(parts[4])) return false;
-  if (parts.length > 5 && !/^\d+$/.test(parts[5])) return false;
-
-  return true;
 }
 
 function legalDests() {

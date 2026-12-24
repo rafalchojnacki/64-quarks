@@ -1,6 +1,8 @@
 // Lichess opening explorer, used for the Peer chances and Masters columns.
 // https://lichess.org/api#tag/Opening-Explorer
 
+import { START_FEN } from '../rules.js';
+
 const LICHESS_URL = 'https://explorer.lichess.org/lichess';
 const MASTERS_URL = 'https://explorer.lichess.org/masters';
 
@@ -52,8 +54,6 @@ let queue = Promise.resolve();
 let cooldownUntil = 0;
 // Successful responses by URL. Failed requests are not cached.
 const cache = new Map();
-const START_FEN = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
-
 function enqueue(task) {
   const result = queue.then(task);
   queue = result.catch(() => {});

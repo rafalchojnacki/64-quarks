@@ -13,20 +13,23 @@ import {
 import { el, positionPopover, segmentedGroup } from '../ui.js';
 import { setSplitEnabled } from '../sidebar-split.js';
 import {
-  applyUci,
   formatPercent,
   formatScore,
   scoreToCp,
   lossBand,
   lossForLine,
-  sideToMoveOf,
-  boardGrid,
   swapWdl,
+  wdlFromWhite,
+} from './format.js';
+import {
+  applyUci,
+  boardGrid,
+  materialSummary,
+  START_FEN,
+  sideToMoveOfFen,
   uciLineParts,
   uciToSan,
-  wdlFromWhite,
-  materialSummary,
-} from './format.js';
+} from '../rules.js';
 import {
   LINE_COUNTS,
   PLAY_RATE_VIEWS,
@@ -66,7 +69,7 @@ const EXACT_REFINE_FACTOR = 4;
 // Outer size of the move preview in pixels, frame included.
 const PREVIEW_SIZE = 200;
 // Placement, side to move, castling and en passant fields of the starting position.
-const INITIAL_POSITION = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq -';
+const INITIAL_POSITION = START_FEN.split(' ').slice(0, 4).join(' ');
 
 // Progress bar for the Maia model download (see loadMaia in maia.js). Shown only
 // during the download phase: a determinate fill when the total size is known,
@@ -165,7 +168,7 @@ function databaseWdl(counts, mover) {
 // value for that line. Each entry carries its own source ('lichess', 'masters'
 // or 'maia'), which decides the D/E badge. Null when no value exists at all.
 function columnValues({ fen, lines, peer, masters, maia, dsc }) {
-  const mover = sideToMoveOf(fen);
+  const mover = sideToMoveOfFen(fen);
   const hasPeer = (uci) => gamesOf(peer?.moves.get(uci)) > 0;
   const hasMasters = (uci) => gamesOf(masters?.moves.get(uci)) > 0;
 
@@ -1285,7 +1288,7 @@ export class EvalPanel {
       }
       // Chances and play rate use the same cells as the Engine Lines view.
       const dbName = view.source === 'masters' ? 'Masters' : 'Lichess';
-      const chancesEntry = { wdl: databaseWdl(entry.counts, sideToMoveOf(this.fen)), source: view.source, games: entry.games };
+      const chancesEntry = { wdl: databaseWdl(entry.counts, sideToMoveOfFen(this.fen)), source: view.source, games: entry.games };
       const wdlWrap = this.buildWdl(this.fen, { moves: [chancesEntry] }, chancesEntry, dbName);
       const prob = entry.games / (total || 1);
       const circlesWrap = this.buildCircles({ topProbability: topShare }, { probability: prob, games: entry.games }, true, dbName);
@@ -1305,7 +1308,7 @@ export class EvalPanel {
       if (!uci) {
         // The "Other moves" row has no score.
       } else if (scoreVal) {
-        scoreWrap.append(el('span', 'eval-score', formatScore(scoreVal, sideToMoveOf(this.fen))));
+        scoreWrap.append(el('span', 'eval-score', formatScore(scoreVal, sideToMoveOfFen(this.fen))));
       } else if (view.engineScores === null || (this.explorerRefining === uci) || !this.explorerRefineTried.get(view.engineScores)?.has(uci)) {
         // Waiting for the score: the batch search or the automatic single-move search.
         scoreWrap.append(el('span', 'eval-skeleton eval-skeleton-score'), el('span', 'eval-source-slot'));
@@ -1865,7 +1868,7 @@ export class EvalPanel {
     if (loading) {
       scoreWrapCell.append(el('span', 'eval-skeleton eval-skeleton-score'), el('span', 'eval-source-slot'));
     } else if (view.score) {
-      scoreWrapCell.append(el('span', 'eval-score', formatScore(view.score, sideToMoveOf(view.fen))));
+      scoreWrapCell.append(el('span', 'eval-score', formatScore(view.score, sideToMoveOfFen(view.fen))));
       scoreWrapCell.append(scoreSourceSlot('engine'));
     } else {
       scoreWrapCell.append(el('span', 'eval-empty-inline', '—'));
@@ -2104,7 +2107,7 @@ export class EvalPanel {
     }
     primary.append(moveEl);
     const scoreWrap = el('span', 'eval-score-wrap');
-    scoreWrap.append(el('span', 'eval-score', formatScore(line.score, sideToMoveOf(fen))));
+    scoreWrap.append(el('span', 'eval-score', formatScore(line.score, sideToMoveOfFen(fen))));
     scoreWrap.append(scoreSourceSlot(line.scoreSource || 'engine'));
     primary.append(scoreWrap);
 
@@ -2296,7 +2299,7 @@ export class EvalPanel {
       wrap.append(el('div', 'eval-empty-inline', '—'), sourceSlot(entry?.source, databaseName, entry?.games, hasToken));
       return wrap;
     }
-    const mover = sideToMoveOf(fen);
+    const mover = sideToMoveOfFen(fen);
     const white = wdlFromWhite(entry.wdl, mover);
     const bar = el('div', 'eval-wdl');
     bar.setAttribute('role', 'img');

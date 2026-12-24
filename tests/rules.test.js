@@ -4,10 +4,14 @@ import {
   fenOf,
   isCheck,
   isGameOver,
+  isGameOverFen,
+  isValidFen,
   legalMoves,
   playSan,
   playUci,
   positionFromFen,
+  sideToMoveOfFen,
+  START_FEN,
 } from '../src/rules.js';
 
 const START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
@@ -68,8 +72,8 @@ describe('playUci', () => {
     const pos = positionFromFen('r3k2r/8/8/8/8/8/8/R3K2R w KQkq - 0 1');
     const move = playUci(pos, 'e1g1');
     expect(move).toMatchObject({ from: 'e1', to: 'g1', san: 'O-O' });
-    expect(boardGrid(pos)[7][5]).toBe('wR');
-    expect(boardGrid(pos)[7][6]).toBe('wK');
+    expect(boardGrid(fenOf(pos))[7][5]).toBe('wR');
+    expect(boardGrid(fenOf(pos))[7][6]).toBe('wK');
   });
 
   it('maps queenside castling to c1', () => {
@@ -121,9 +125,51 @@ describe('check and game end', () => {
   });
 });
 
+describe('isGameOverFen', () => {
+  it('matches isGameOver for a FEN string', () => {
+    expect(isGameOverFen(START)).toBe(false);
+    expect(isGameOverFen('8/8/8/4k3/8/8/8/4K3 w - - 0 1')).toBe(true);
+  });
+
+  it('treats an illegal FEN as not over', () => {
+    expect(isGameOverFen('8/8/8/8/8/8/8/8 w - - 0 1')).toBe(false);
+  });
+});
+
+describe('isValidFen', () => {
+  it('accepts the start position and a FEN without move counters', () => {
+    expect(isValidFen(START)).toBe(true);
+    expect(isValidFen('rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq -')).toBe(true);
+  });
+
+  it('ignores surrounding whitespace', () => {
+    expect(isValidFen(`  ${START}  `)).toBe(true);
+  });
+
+  it('rejects malformed input and illegal setups', () => {
+    expect(isValidFen('not a fen')).toBe(false);
+    expect(isValidFen('8/8/8/8/8/8/8/8 w - - 0 1')).toBe(false);
+    expect(isValidFen(undefined)).toBe(false);
+  });
+});
+
+describe('sideToMoveOfFen', () => {
+  it('returns w or b from the FEN side field', () => {
+    expect(sideToMoveOfFen(START)).toBe('w');
+    expect(sideToMoveOfFen('4k3/8/8/8/8/8/8/4K3 b - - 0 1')).toBe('b');
+  });
+});
+
+describe('START_FEN', () => {
+  it('is the standard starting position', () => {
+    expect(START_FEN).toBe(START);
+    expect(fenOf(positionFromFen(START_FEN))).toBe(START_FEN);
+  });
+});
+
 describe('boardGrid', () => {
   it('lists rank 8 first with piece codes and nulls for empty squares', () => {
-    const grid = boardGrid(positionFromFen(START));
+    const grid = boardGrid(START);
     expect(grid).toHaveLength(8);
     expect(grid[0]).toEqual(['bR', 'bN', 'bB', 'bQ', 'bK', 'bB', 'bN', 'bR']);
     expect(grid[1]).toEqual(Array(8).fill('bP'));

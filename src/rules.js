@@ -11,12 +11,20 @@ const PROMOTION_ROLES = { q: 'queen', r: 'rook', b: 'bishop', n: 'knight' };
 const PROMOTION_LETTERS = { queen: 'q', rook: 'r', bishop: 'b', knight: 'n' };
 const ROLE_LETTERS = { pawn: 'p', knight: 'n', bishop: 'b', rook: 'r', queen: 'q', king: 'k' };
 
+export const START_FEN = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
+
 // Returns a chessops Chess position for a FEN, or null if the FEN is not a legal setup.
 export function positionFromFen(fen) {
   const setup = parseFen(fen);
   if (!setup.isOk) return null;
   const position = Chess.fromSetup(setup.value);
   return position.isOk ? position.value : null;
+}
+
+// Whether a string is a legal FEN. Surrounding whitespace is ignored. Trailing
+// move counters may be omitted: chessops accepts 4-field FENs as they are.
+export function isValidFen(fen) {
+  return typeof fen === 'string' && positionFromFen(fen.trim()) !== null;
 }
 
 export function fenOf(pos) {
@@ -26,6 +34,12 @@ export function fenOf(pos) {
 // 'w' or 'b' for the side to move.
 export function sideToMove(pos) {
   return pos.turn === 'white' ? 'w' : 'b';
+}
+
+// 'w' or 'b' for the side to move in a FEN string. Reads the field only, so it
+// also works on FENs that are not legal positions; anything but 'b' counts as White.
+export function sideToMoveOfFen(fen) {
+  return fen.trim().split(/\s+/)[1] === 'b' ? 'b' : 'w';
 }
 
 // Legal moves of a position, in the same shape the app stores in the move tree:
@@ -109,6 +123,12 @@ export function isGameOver(pos) {
   return pos.isEnd();
 }
 
+// isGameOver for a FEN string. A FEN that is not a legal position is not over.
+export function isGameOverFen(fen) {
+  const pos = positionFromFen(fen);
+  return pos ? isGameOver(pos) : false;
+}
+
 export function isCheck(pos) {
   return pos.isCheck();
 }
@@ -125,7 +145,10 @@ export function piecesOf(pos) {
 }
 
 // 8x8 grid of piece codes such as 'wK' or 'bP' (null for empty), rank 8 first.
-export function boardGrid(pos) {
+// Returns [] for a FEN that is not a legal position.
+export function boardGrid(fen) {
+  const pos = positionFromFen(fen);
+  if (!pos) return [];
   const rows = [];
   for (let rank = 7; rank >= 0; rank -= 1) {
     const row = [];
@@ -136,4 +159,57 @@ export function boardGrid(pos) {
     rows.push(row);
   }
   return rows;
+}
+
+// Applies a UCI move to a FEN. Returns the new FEN, or null if the move is illegal.
+export function applyUci(fen, uci) {
+  const pos = positionFromFen(fen);
+  return pos && playUci(pos, uci) ? fenOf(pos) : null;
+}
+
+// SAN of one UCI move in a position, or null if the move is illegal.
+export function uciToSan(fen, uci) {
+  const pos = positionFromFen(fen);
+  const move = pos && playUci(pos, uci);
+  return move ? move.san : null;
+}
+
+// One entry per ply of a UCI line: SAN, move number, side that moved, and the
+// FEN after the move. Stops at the first illegal move.
+export function uciLineParts(fen, uciMoves, maxPlies = 10) {
+  const pos = positionFromFen(fen);
+  const parts = [];
+  if (!pos) return parts;
+  for (const uci of uciMoves.slice(0, maxPlies)) {
+    const move = playUci(pos, uci);
+    if (!move) break;
+    parts.push({ san: move.san, color: move.color, moveNumber: move.moveNumber, fen: fenOf(pos) });
+  }
+  return parts;
+}
+
+// Standard material values, used for the material line of the summary.
+const MATERIAL_VALUES = { p: 1, n: 3, b: 3, r: 5, q: 9 };
+
+// One-line material summary of a FEN, e.g. "Material: White +5.00 (...)".
+export function materialSummary(fen) {
+  const pos = positionFromFen(fen);
+  const counts = {
+    w: { K: 0, Q: 0, R: 0, B: 0, N: 0, P: 0 },
+    b: { K: 0, Q: 0, R: 0, B: 0, N: 0, P: 0 },
+  };
+  let white = 0;
+  let black = 0;
+  for (const piece of pos ? piecesOf(pos) : []) {
+    const value = MATERIAL_VALUES[piece.type] ?? 0;
+    counts[piece.color][piece.type.toUpperCase()] += 1;
+    if (piece.color === 'w') white += value;
+    else black += value;
+  }
+  const balance = white - black;
+  const countText = (color) =>
+    `K${counts[color].K} Q${counts[color].Q} R${counts[color].R} B${counts[color].B} N${counts[color].N} P${counts[color].P}`;
+  if (balance === 0) return `Material: equal (${countText('w')} vs ${countText('b')})`;
+  const side = balance > 0 ? 'White' : 'Black';
+  return `Material: ${side} +${Math.abs(balance).toFixed(2)} (${countText('w')} vs ${countText('b')})`;
 }
