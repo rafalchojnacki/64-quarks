@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   ALL_SPEEDS,
   assertTokenOrigin,
+  createLichessClient,
   fetchLichessAccount,
   fetchLichessRatings,
   fetchPeerDatabase,
@@ -82,5 +83,27 @@ describe('token origin', () => {
     await expect(lichess.fetchPeerDatabase(request)).rejects.toThrow('rate limited');
     // The second call is refused by the cooldown without another request.
     expect(calls).toHaveLength(1);
+  });
+});
+
+describe('createLichessClient', () => {
+  it('keeps the 429 cooldown inside the client and ends it when the clock passes it', async () => {
+    let t = 1_000_000;
+    const fakeFetch = vi.fn(async () => new Response('', { status: 429 }));
+    const client = createLichessClient({ fetch: fakeFetch, now: () => t });
+    const request = { fen: '8/8/8/8/8/8/8/K6k w - - 0 1', rating: 1500, speed: 'blitz', token: 'tok-client' };
+
+    await expect(client.fetchPeerDatabase(request)).rejects.toThrow('rate limited');
+    expect(fakeFetch).toHaveBeenCalledTimes(1);
+
+    // Inside the 60 s cooldown no request is sent.
+    t += 30_000;
+    await expect(client.fetchPeerDatabase(request)).rejects.toThrow('rate limited');
+    expect(fakeFetch).toHaveBeenCalledTimes(1);
+
+    // After the cooldown the request goes out again.
+    t += 31_000;
+    await expect(client.fetchPeerDatabase(request)).rejects.toThrow('rate limited');
+    expect(fakeFetch).toHaveBeenCalledTimes(2);
   });
 });

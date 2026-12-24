@@ -28,7 +28,7 @@ import '@fontsource/geist-sans/400.css';
 import '@fontsource/geist-sans/500.css';
 import '@fontsource/geist-sans/600.css';
 import '@fontsource/geist-sans/700.css';
-import { evalPanel } from './eval/panel.js';
+import { EvalPanel } from './eval/panel.js';
 import { fetchLichessAccount, fetchLichessGames, LichessError } from './eval/lichess.js';
 import { createDialog, createDropdown } from './ui.js';
 import {
@@ -50,6 +50,9 @@ import {
   MOVE_GLYPHS,
   POSITION_GLYPHS,
 } from './tree.js';
+
+const evalPanel = new EvalPanel();
+evalPanel.init();
 
 const MOVE_GLYPH_IDS = MOVE_GLYPHS.map((glyph) => glyph.id);
 const POSITION_GLYPH_IDS = POSITION_GLYPHS.map((glyph) => glyph.id);

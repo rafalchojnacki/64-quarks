@@ -517,6 +517,3 @@ export class EvalPanel {
     return wrap;
   }
 }
-
-export const evalPanel = new EvalPanel();
-evalPanel.init();

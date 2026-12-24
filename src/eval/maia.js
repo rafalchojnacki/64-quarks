@@ -12,11 +12,39 @@ export const MAIA_MODEL_URL = resolveModelUrl(
 );
 export const MAIA_MODEL_SHA256 = import.meta.env?.VITE_MAIA_MODEL_SHA256 ?? '';
 
+// A set of listeners that each receive every emitted value. add() returns a
+// function that removes the listener again.
+export function createStatusHub() {
+  const listeners = new Set();
+  return {
+    add(listener) {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+    remove(listener) {
+      listeners.delete(listener);
+    },
+    emit(value) {
+      for (const listener of [...listeners]) listener(value);
+    },
+    clear() {
+      listeners.clear();
+    },
+    get size() {
+      return listeners.size;
+    },
+  };
+}
+
 let loading = null;
-let statusListener = null;
+let loadInFlight = false;
+// Status listeners of the current load. Statuses are only emitted while a load
+// runs, so the hub is cleared when the shared load settles, which drops every
+// caller's listener without each caller having to unsubscribe.
+const statusHub = createStatusHub();
 
 function emitStatus(status) {
-  statusListener?.(status);
+  statusHub.emit(status);
 }
 
 // Loading has two stages, reported to onStatus:
@@ -26,8 +54,8 @@ function emitStatus(status) {
 // A cached model skips the download stage, so only 'prepare' is reported.
 // The maia3-js and onnxruntime code is loaded on first use, not at page load.
 export function loadMaia(onStatus) {
-  if (onStatus) statusListener = onStatus;
   if (!loading) {
+    loadInFlight = true;
     loading = (async () => {
       const { Maia3, ensureModelWeb } = await import('maia3-js/web');
       const modelBytes = await ensureModelWeb({
@@ -49,8 +77,12 @@ export function loadMaia(onStatus) {
     })().catch((error) => {
       loading = null;
       throw error;
+    }).finally(() => {
+      loadInFlight = false;
+      statusHub.clear();
     });
   }
+  if (onStatus && loadInFlight) statusHub.add(onStatus);
   return loading;
 }
 

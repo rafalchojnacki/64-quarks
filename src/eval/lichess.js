@@ -79,17 +79,6 @@ export function gameSpeed(timeControl) {
   return speedForTimeControl(timeControl) ?? FALLBACK_SPEED;
 }
 
-// Requests go one at a time, as the Lichess API asks.
-let queue = Promise.resolve();
-let cooldownUntil = 0;
-// Successful responses by URL. Failed requests are not cached.
-const cache = new Map();
-function enqueue(task) {
-  const result = queue.then(task);
-  queue = result.catch(() => {});
-  return result;
-}
-
 // The explorer writes castling as the king moving onto its rook (e1h1); chess
 // moves and engine lines use the king's destination (e1g1).
 const CASTLING_UCI = { e1h1: 'e1g1', e1a1: 'e1c1', e8h8: 'e8g8', e8a8: 'e8c8' };
@@ -111,170 +100,8 @@ function normalize(data) {
   };
 }
 
-// The explorer rejects anonymous requests, so every request needs a token.
-// Callers check for a token first; this guard keeps that rule in one place.
-async function getExplorer(url, token, requireToken = true) {
-  if (requireToken && !token) throw new LichessError('a Lichess API token is required');
-  if (cache.has(url)) return cache.get(url);
-  return enqueue(async () => {
-    if (cache.has(url)) return cache.get(url);
-    if (Date.now() < cooldownUntil) throw new LichessError('rate limited, try again later');
-
-    if (token) assertTokenOrigin(url);
-    let response;
-    try {
-      response = await fetch(url, token ? { headers: authHeaders(token) } : {});
-    } catch {
-      throw new LichessError('network error');
-    }
-    if (response.status === 429) {
-      cooldownUntil = Date.now() + RATE_LIMIT_COOLDOWN_MS;
-      throw new LichessError('rate limited, try again later');
-    }
-    if (response.status === 401 || response.status === 403) {
-      throw new LichessError('Lichess rejected the API token');
-    }
-    if (!response.ok) throw new LichessError('Lichess is not responding right now, try again later');
-
-    const data = normalize(await response.json());
-    if (cache.size >= CACHE_LIMIT) cache.delete(cache.keys().next().value);
-    cache.set(url, data);
-    return data;
-  });
-}
-
 function authHeaders(token) {
   return { Accept: 'application/json', Authorization: `Bearer ${token}` };
-}
-
-// Checks that the explorer accepts the token. Resolves when it does and throws a
-// LichessError otherwise. Not cached, so each check reaches the server.
-export function validateLichessToken(token) {
-  const url = `${MASTERS_URL}?${new URLSearchParams({ fen: START_FEN })}`;
-  return enqueue(async () => {
-    assertTokenOrigin(url);
-    let response;
-    try {
-      response = await fetch(url, { headers: authHeaders(token) });
-    } catch {
-      throw new LichessError('network error, try again');
-    }
-    if (response.status === 401 || response.status === 403) {
-      throw new LichessError('Lichess rejected this token');
-    }
-    if (response.status === 429) throw new LichessError('rate limited, try again later');
-    if (!response.ok) throw new LichessError('Lichess is not responding right now, try again later');
-    return true;
-  });
-}
-
-// Fetches the account behind a token, so the connected username can be shown.
-// Resolves with the username string, or throws a LichessError.
-export function fetchLichessAccount(token) {
-  return enqueue(async () => {
-    const url = 'https://lichess.org/api/account';
-    assertTokenOrigin(url);
-    let response;
-    try {
-      response = await fetch(url, { headers: authHeaders(token) });
-    } catch {
-      throw new LichessError('network error, try again');
-    }
-    if (response.status === 401 || response.status === 403) {
-      throw new LichessError('Lichess rejected this token');
-    }
-    if (response.status === 429) throw new LichessError('rate limited, try again later');
-    if (!response.ok) throw new LichessError('Lichess is not responding right now, try again later');
-    const data = await response.json();
-    if (!data || !data.username) throw new LichessError('Lichess did not return a username');
-    return data.username;
-  });
-}
-
-// Fetches the most recent games of a Lichess user. Resolves with an array of
-// game objects (NDJSON), newest first. Needs a token for the user's own games;
-// anonymous access is throttled and only sees public games.
-export function fetchLichessGames(username, token, max = 10) {
-  const url = `https://lichess.org/api/games/user/${encodeURIComponent(username)}?max=${encodeURIComponent(String(max))}&opening=true&clocks=true`;
-  return enqueue(async () => {
-    if (token) assertTokenOrigin(url);
-    let response;
-    try {
-      response = await fetch(url, {
-        headers: {
-          Accept: 'application/x-ndjson',
-          ...(token ? authHeaders(token) : {}),
-        },
-      });
-    } catch {
-      throw new LichessError('network error, try again');
-    }
-    if (response.status === 401 || response.status === 403) {
-      throw new LichessError('Lichess rejected the API token');
-    }
-    if (response.status === 429) throw new LichessError('rate limited, try again later');
-    if (!response.ok) throw new LichessError('Lichess is not responding right now, try again later');
-    const text = await response.text();
-    return text
-      .trim()
-      .split('\n')
-      .map((line) => line.trim())
-      .filter(Boolean)
-      .map((line) => {
-        try {
-          return JSON.parse(line);
-        } catch {
-          throw new LichessError('invalid response from Lichess');
-        }
-      });
-  });
-}
-
-// Fetches the account's ratings per speed. Resolves with
-// { bullet, blitz, rapid, classical } (numbers or null), or throws.
-export function fetchLichessRatings(token) {
-  return enqueue(async () => {
-    const url = 'https://lichess.org/api/account';
-    assertTokenOrigin(url);
-    let response;
-    try {
-      response = await fetch(url, { headers: authHeaders(token) });
-    } catch {
-      throw new LichessError('network error, try again');
-    }
-    if (response.status === 401 || response.status === 403) {
-      throw new LichessError('Lichess rejected this token');
-    }
-    if (response.status === 429) throw new LichessError('rate limited, try again later');
-    if (!response.ok) throw new LichessError('Lichess is not responding right now, try again later');
-    const data = await response.json();
-    const perfs = data?.perfs || {};
-    const get = (key) => (perfs[key] && typeof perfs[key].rating === 'number' ? perfs[key].rating : null);
-    return Object.fromEntries(SPEEDS.map(({ value }) => [value, get(value)]));
-  });
-}
-
-// Lichess games for the position, limited to the rating group of `rating` and
-// to games of the same speed (bullet, blitz, rapid or classical). The speed is
-// derived from the game's PGN TimeControl (see gameSpeed/speedForTimeControl)
-// and defaults to blitz when it is missing or not a clock time control.
-// Needs a token.
-export function fetchPeerDatabase({ fen, rating, speed, years = null, token }) {
-  const params = addYears(new URLSearchParams({
-    variant: 'standard',
-    fen,
-    ratings: String(ratingGroup(rating)),
-    speeds: speed,
-  }), years, true);
-  return getExplorer(`${LICHESS_URL}?${params}`, token, true);
-}
-
-// Masters database (all recorded classical games between strong players). It is
-// not filtered by speed or rating: every game in it is classical, so the time
-// control is effectively fixed to classical. Needs a token.
-export function fetchMastersDatabase({ fen, years = null, token }) {
-  const params = addYears(new URLSearchParams({ fen }), years, false);
-  return getExplorer(`${MASTERS_URL}?${params}`, token, false);
 }
 
 // Adds the time range to an explorer request. `years` is { from, to } (either end
@@ -290,32 +117,241 @@ function addYears(params, years, monthly) {
 
 // Lichess Syzygy tablebases. Public, no token required.
 const TABLEBASE_URL = 'https://tablebase.lichess.org/standard';
-const tablebaseCache = new Map();
 
-export function fetchTablebase(input) {
-  const fen = typeof input === 'string' ? input : input?.fen;
-  if (!fen) throw new LichessError('a FEN is required');
-  if (tablebaseCache.has(fen)) return Promise.resolve(tablebaseCache.get(fen));
-  const url = `${TABLEBASE_URL}?${new URLSearchParams({ fen })}`;
-  return enqueue(async () => {
-    if (tablebaseCache.has(fen)) return tablebaseCache.get(fen);
-    let response;
-    try {
-      response = await fetch(url);
-    } catch {
-      throw new LichessError('network error');
-    }
-    if (response.status === 429) {
-      cooldownUntil = Date.now() + RATE_LIMIT_COOLDOWN_MS;
-      throw new LichessError('rate limited, try again later');
-    }
-    if (!response.ok) throw new LichessError('Lichess is not responding right now, try again later');
-    const data = await response.json();
-    if (tablebaseCache.size >= CACHE_LIMIT) tablebaseCache.delete(tablebaseCache.keys().next().value);
-    tablebaseCache.set(fen, data);
-    return data;
-  });
+// Builds a Lichess API client. Each client has its own request queue, rate-limit
+// cooldown and response caches, so separate clients do not share state.
+//   fetch:      used for every request (defaults to the global fetch)
+//   now:        clock in milliseconds, used for the rate-limit cooldown
+//   cacheLimit: maximum number of cached responses per cache
+export function createLichessClient({ fetch = globalThis.fetch, now = Date.now, cacheLimit = CACHE_LIMIT } = {}) {
+  // Requests go one at a time, as the Lichess API asks.
+  let queue = Promise.resolve();
+  let cooldownUntil = 0;
+  // Successful responses by URL. Failed requests are not cached.
+  const cache = new Map();
+  const tablebaseCache = new Map();
+
+  function enqueue(task) {
+    const result = queue.then(task);
+    queue = result.catch(() => {});
+    return result;
+  }
+
+  // The explorer rejects anonymous requests, so every request needs a token.
+  // Callers check for a token first; this guard keeps that rule in one place.
+  async function getExplorer(url, token, requireToken = true) {
+    if (requireToken && !token) throw new LichessError('a Lichess API token is required');
+    if (cache.has(url)) return cache.get(url);
+    return enqueue(async () => {
+      if (cache.has(url)) return cache.get(url);
+      if (now() < cooldownUntil) throw new LichessError('rate limited, try again later');
+
+      if (token) assertTokenOrigin(url);
+      let response;
+      try {
+        response = await fetch(url, token ? { headers: authHeaders(token) } : {});
+      } catch {
+        throw new LichessError('network error');
+      }
+      if (response.status === 429) {
+        cooldownUntil = now() + RATE_LIMIT_COOLDOWN_MS;
+        throw new LichessError('rate limited, try again later');
+      }
+      if (response.status === 401 || response.status === 403) {
+        throw new LichessError('Lichess rejected the API token');
+      }
+      if (!response.ok) throw new LichessError('Lichess is not responding right now, try again later');
+
+      const data = normalize(await response.json());
+      if (cache.size >= cacheLimit) cache.delete(cache.keys().next().value);
+      cache.set(url, data);
+      return data;
+    });
+  }
+
+  // Checks that the explorer accepts the token. Resolves when it does and throws a
+  // LichessError otherwise. Not cached, so each check reaches the server.
+  function validateLichessToken(token) {
+    const url = `${MASTERS_URL}?${new URLSearchParams({ fen: START_FEN })}`;
+    return enqueue(async () => {
+      assertTokenOrigin(url);
+      let response;
+      try {
+        response = await fetch(url, { headers: authHeaders(token) });
+      } catch {
+        throw new LichessError('network error, try again');
+      }
+      if (response.status === 401 || response.status === 403) {
+        throw new LichessError('Lichess rejected this token');
+      }
+      if (response.status === 429) throw new LichessError('rate limited, try again later');
+      if (!response.ok) throw new LichessError('Lichess is not responding right now, try again later');
+      return true;
+    });
+  }
+
+  // Fetches the account behind a token, so the connected username can be shown.
+  // Resolves with the username string, or throws a LichessError.
+  function fetchLichessAccount(token) {
+    return enqueue(async () => {
+      const url = 'https://lichess.org/api/account';
+      assertTokenOrigin(url);
+      let response;
+      try {
+        response = await fetch(url, { headers: authHeaders(token) });
+      } catch {
+        throw new LichessError('network error, try again');
+      }
+      if (response.status === 401 || response.status === 403) {
+        throw new LichessError('Lichess rejected this token');
+      }
+      if (response.status === 429) throw new LichessError('rate limited, try again later');
+      if (!response.ok) throw new LichessError('Lichess is not responding right now, try again later');
+      const data = await response.json();
+      if (!data || !data.username) throw new LichessError('Lichess did not return a username');
+      return data.username;
+    });
+  }
+
+  // Fetches the most recent games of a Lichess user. Resolves with an array of
+  // game objects (NDJSON), newest first. Needs a token for the user's own games;
+  // anonymous access is throttled and only sees public games.
+  function fetchLichessGames(username, token, max = 10) {
+    const url = `https://lichess.org/api/games/user/${encodeURIComponent(username)}?max=${encodeURIComponent(String(max))}&opening=true&clocks=true`;
+    return enqueue(async () => {
+      if (token) assertTokenOrigin(url);
+      let response;
+      try {
+        response = await fetch(url, {
+          headers: {
+            Accept: 'application/x-ndjson',
+            ...(token ? authHeaders(token) : {}),
+          },
+        });
+      } catch {
+        throw new LichessError('network error, try again');
+      }
+      if (response.status === 401 || response.status === 403) {
+        throw new LichessError('Lichess rejected the API token');
+      }
+      if (response.status === 429) throw new LichessError('rate limited, try again later');
+      if (!response.ok) throw new LichessError('Lichess is not responding right now, try again later');
+      const text = await response.text();
+      return text
+        .trim()
+        .split('\n')
+        .map((line) => line.trim())
+        .filter(Boolean)
+        .map((line) => {
+          try {
+            return JSON.parse(line);
+          } catch {
+            throw new LichessError('invalid response from Lichess');
+          }
+        });
+    });
+  }
+
+  // Fetches the account's ratings per speed. Resolves with
+  // { bullet, blitz, rapid, classical } (numbers or null), or throws.
+  function fetchLichessRatings(token) {
+    return enqueue(async () => {
+      const url = 'https://lichess.org/api/account';
+      assertTokenOrigin(url);
+      let response;
+      try {
+        response = await fetch(url, { headers: authHeaders(token) });
+      } catch {
+        throw new LichessError('network error, try again');
+      }
+      if (response.status === 401 || response.status === 403) {
+        throw new LichessError('Lichess rejected this token');
+      }
+      if (response.status === 429) throw new LichessError('rate limited, try again later');
+      if (!response.ok) throw new LichessError('Lichess is not responding right now, try again later');
+      const data = await response.json();
+      const perfs = data?.perfs || {};
+      const get = (key) => (perfs[key] && typeof perfs[key].rating === 'number' ? perfs[key].rating : null);
+      return Object.fromEntries(SPEEDS.map(({ value }) => [value, get(value)]));
+    });
+  }
+
+  // Lichess games for the position, limited to the rating group of `rating` and
+  // to games of the same speed (bullet, blitz, rapid or classical). The speed is
+  // derived from the game's PGN TimeControl (see gameSpeed/speedForTimeControl)
+  // and defaults to blitz when it is missing or not a clock time control.
+  // Needs a token.
+  function fetchPeerDatabase({ fen, rating, speed, years = null, token }) {
+    const params = addYears(new URLSearchParams({
+      variant: 'standard',
+      fen,
+      ratings: String(ratingGroup(rating)),
+      speeds: speed,
+    }), years, true);
+    return getExplorer(`${LICHESS_URL}?${params}`, token, true);
+  }
+
+  // Masters database (all recorded classical games between strong players). It is
+  // not filtered by speed or rating: every game in it is classical, so the time
+  // control is effectively fixed to classical. Needs a token.
+  function fetchMastersDatabase({ fen, years = null, token }) {
+    const params = addYears(new URLSearchParams({ fen }), years, false);
+    return getExplorer(`${MASTERS_URL}?${params}`, token, false);
+  }
+
+  function fetchTablebase(input) {
+    const fen = typeof input === 'string' ? input : input?.fen;
+    if (!fen) throw new LichessError('a FEN is required');
+    if (tablebaseCache.has(fen)) return Promise.resolve(tablebaseCache.get(fen));
+    const url = `${TABLEBASE_URL}?${new URLSearchParams({ fen })}`;
+    return enqueue(async () => {
+      if (tablebaseCache.has(fen)) return tablebaseCache.get(fen);
+      let response;
+      try {
+        response = await fetch(url);
+      } catch {
+        throw new LichessError('network error');
+      }
+      if (response.status === 429) {
+        cooldownUntil = now() + RATE_LIMIT_COOLDOWN_MS;
+        throw new LichessError('rate limited, try again later');
+      }
+      if (!response.ok) throw new LichessError('Lichess is not responding right now, try again later');
+      const data = await response.json();
+      if (tablebaseCache.size >= cacheLimit) tablebaseCache.delete(tablebaseCache.keys().next().value);
+      tablebaseCache.set(fen, data);
+      return data;
+    });
+  }
+
+  return {
+    getExplorer,
+    validateLichessToken,
+    fetchLichessAccount,
+    fetchLichessGames,
+    fetchLichessRatings,
+    fetchPeerDatabase,
+    fetchMastersDatabase,
+    fetchTablebase,
+  };
 }
+
+// The default client used by the app. It reads the global fetch and clock on each
+// call, so stubs installed after this module loads still take effect.
+export const lichess = createLichessClient({
+  fetch: (...args) => globalThis.fetch(...args),
+  now: () => Date.now(),
+});
+
+export const {
+  validateLichessToken,
+  fetchLichessAccount,
+  fetchLichessGames,
+  fetchLichessRatings,
+  fetchPeerDatabase,
+  fetchMastersDatabase,
+  fetchTablebase,
+} = lichess;
 
 export function isTablebaseAvailable(data) {
   return Boolean(data && Array.isArray(data.moves) && data.category && data.category !== 'unknown');
