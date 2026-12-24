@@ -43,6 +43,7 @@ import { materialOf, valueOfCounts } from './material.js';
 import { initSidebarSplit } from './sidebar-split.js';
 import { initMovesSettings, loadMoveLayout } from './move-layout.js';
 import { createMoveList } from './move-list.js';
+import { createMoveContextMenu } from './context-menu.js';
 
 import {
   MoveTree,
@@ -116,7 +117,7 @@ const moveListView = createMoveList({
   },
   getMoveLayout: () => moveLayout,
   onGoto: (id) => goto(id),
-  onContextMenu: (event, entry) => openMoveContextMenu(event, entry),
+  onContextMenu: (event, entry) => moveMenu.open(event, entry),
 });
 let pendingImportChord = false;
 let pendingImportChordTimeout = null;
@@ -503,179 +504,13 @@ function togglePositionGlyph(entry, glyphId) {
   if (tree.togglePositionGlyph(entry, glyphId)) refresh();
 }
 
-function closeMoveContextMenu() {
-  if (moveContextMenu) {
-    moveContextMenu.hidden = true;
-    moveContextMenu.replaceChildren();
-  }
-}
-
-function addContextAction(label, action, disabled = false, className = '', parent = moveContextMenu) {
-  const button = document.createElement('button');
-  button.type = 'button';
-  button.setAttribute('role', 'menuitem');
-  if (className) button.className = className;
-  button.textContent = label;
-  button.disabled = disabled;
-  button.addEventListener('click', () => {
-    closeMoveContextMenu();
-    action();
-  });
-  parent.appendChild(button);
-}
-
-const MENU_ICON_MAIN_LINE =
-  '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h14"/><path d="M12 20V9"/><path d="m7 13 5-5 5 5"/></svg>';
-const MENU_ICON_PROMOTE =
-  '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5"/><path d="m6 11 6-6 6 6"/></svg>';
-const MENU_ICON_DELETE =
-  '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg>';
-
-// Icon button for the move menu's top actions. Clicking closes the menu, then runs action.
-function addMenuActionButton(parent, label, iconMarkup, action, gated) {
-  const button = document.createElement('button');
-  button.type = 'button';
-  button.setAttribute('role', 'menuitem');
-  button.className = 'move-context-action-button';
-  const icon = document.createElement('span');
-  icon.className = 'move-action-icon';
-  icon.innerHTML = iconMarkup;
-  button.append(icon, document.createTextNode(label));
-  button.addEventListener('click', () => {
-    closeMoveContextMenu();
-    action();
-  });
-  parent.appendChild(button);
-  gated.push(button);
-}
-
-// Top section of the move menu: Make main line on the left, Delete from here on the right.
-function addMoveActionsSection(entry, gated) {
-  const section = document.createElement('div');
-  section.className = 'move-menu-actions';
-  const left = document.createElement('div');
-  left.className = 'move-menu-actions-left';
-  const right = document.createElement('div');
-  right.className = 'move-menu-actions-right';
-
-  // Any move in a variation acts on the whole variation, through its first move (the head).
-  // Make main line: the path from the root to the variation becomes the main line.
-  // Level 2+ (variation inside a variation) also gets Promote variation:
-  // Promote variation swaps the head with its sibling that is the main continuation, both after the same move.
-  const head = tree.variationHead(entry);
-  if (head) {
-    addMenuActionButton(left, 'Make main line', MENU_ICON_MAIN_LINE, () => makeMainLine(head), gated);
-  }
-  if (head && tree.variationLevel(head) >= 2) {
-    addMenuActionButton(left, 'Promote variation', MENU_ICON_PROMOTE, () => promoteVariation(head), gated);
-  }
-  addMenuActionButton(right, 'Delete from here', MENU_ICON_DELETE, () => deleteMove(entry), gated);
-
-  section.append(left, right);
-  moveContextMenu.appendChild(section);
-  addContextDivider();
-}
-
-function addContextDivider() {
-  const divider = document.createElement('div');
-  divider.className = 'context-menu-divider';
-  divider.setAttribute('role', 'separator');
-  moveContextMenu.appendChild(divider);
-}
-
-// Comment editor shown in the move context menu. Ctrl/Cmd+Enter saves; Escape
-// closes the menu without saving (handled by the global key handler).
-// Annotations edited in the move menu. Nothing is written to the move until OK.
-function draftFromEntry(entry) {
-  return {
-    moveGlyph: entry.moveGlyph ?? null,
-    positionGlyph: entry.positionGlyph ?? null,
-    comment: entry.comment || '',
-  };
-}
-
-function draftChanged(entry, draft) {
-  return (
-    draft.moveGlyph !== (entry.moveGlyph ?? null) ||
-    draft.positionGlyph !== (entry.positionGlyph ?? null) ||
-    draft.comment.trim() !== (entry.comment || '')
-  );
-}
-
-// Comment textarea of the move menu. Typing updates the draft; Ctrl/Cmd+Enter applies.
-function addCommentEditor(draft, onInput, onApply) {
-  const section = document.createElement('div');
-  section.className = 'context-menu-section move-comment-editor';
-
-  const textarea = document.createElement('textarea');
-  textarea.rows = 3;
-  textarea.placeholder = 'Add a comment';
-  textarea.setAttribute('aria-label', 'Comment');
-  textarea.value = draft.comment;
-  textarea.addEventListener('input', () => {
-    draft.comment = textarea.value;
-    onInput();
-  });
-  textarea.addEventListener('keydown', (event) => {
-    if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) {
-      event.preventDefault();
-      onApply();
-    }
-  });
-
-  section.appendChild(textarea);
-  moveContextMenu.appendChild(section);
-  return textarea;
-}
-
-// Glyph grid. onSelect updates the draft; the returned sync() re-applies the
-// active state from getCurrentId().
-function addGlyphSection(label, glyphs, getCurrentId, onSelect, shortcutPrefix, parent = moveContextMenu) {
-  const section = document.createElement('div');
-  section.className = 'context-menu-section';
-
-  const grid = document.createElement('div');
-  grid.className = 'context-menu-glyphs';
-  grid.setAttribute('role', 'group');
-  grid.setAttribute('aria-label', label);
-
-  const buttons = glyphs.map((glyph, index) => {
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.dataset.glyphId = String(glyph.id);
-    button.textContent = glyph.symbol;
-    button.title = `${glyph.name} (${glyph.symbol}) — ${shortcutPrefix}${index + 1}`;
-    button.setAttribute('aria-label', `${glyph.name} (${glyph.symbol}), shortcut ${shortcutPrefix}${index + 1}`);
-    button.addEventListener('click', () => {
-      onSelect(glyph.id);
-      sync();
-    });
-    grid.appendChild(button);
-    return { id: glyph.id, button };
-  });
-
-  const sync = () => {
-    const current = getCurrentId();
-    for (const { id, button } of buttons) {
-      button.setAttribute('aria-pressed', String(id === current));
-      button.classList.toggle('active', id === current);
-    }
-  };
-  sync();
-
-  section.appendChild(grid);
-  parent.appendChild(section);
-  return sync;
-}
-
-function promoteVariation(entry) {
-  if (tree.promoteVariation(entry)) refresh();
-}
-
-function makeMainLine(entry) {
-  tree.makeMainLine(entry);
-  refresh();
-}
+const moveMenu = createMoveContextMenu({
+  root: moveContextMenu,
+  tree,
+  getPanel: () => moveList?.closest('.movies-section') ?? null,
+  onChange: refresh,
+  onDelete: (entry) => deleteMove(entry),
+});
 
 const confirmModal = createDialog({
   root: deleteDialog,
@@ -741,103 +576,6 @@ function resetGame() {
   evalPanel.startEvaluationSession();
   evalPanel.setExplorerLichessSpeed('all', { run: false });
   refresh();
-}
-
-// Builds the move context menu for entry. `draft` is the comment text in the
-// editor, so rebuilding the menu (after a glyph pick) keeps unsaved edits.
-function buildMoveContextMenu(entry) {
-  moveContextMenu.replaceChildren();
-  const draft = draftFromEntry(entry);
-
-  // Footer buttons exist before the sections that call them.
-  const footer = document.createElement('div');
-  footer.className = 'move-menu-footer';
-  const cancelButton = document.createElement('button');
-  cancelButton.type = 'button';
-  cancelButton.className = 'move-menu-cancel';
-  cancelButton.textContent = 'Cancel';
-  const okButton = document.createElement('button');
-  okButton.type = 'button';
-  okButton.className = 'move-menu-ok';
-  okButton.textContent = 'OK';
-
-  // Actions that would drop unsaved draft edits are disabled while the draft differs from the move.
-  const editGated = [];
-  const updateOk = () => {
-    const changed = draftChanged(entry, draft);
-    okButton.disabled = !changed;
-    for (const button of editGated) button.disabled = changed;
-  };
-  const apply = () => {
-    if (!draftChanged(entry, draft)) return;
-    entry.moveGlyph = draft.moveGlyph;
-    entry.positionGlyph = draft.positionGlyph;
-    entry.comment = draft.comment.trim();
-    closeMoveContextMenu();
-    refresh();
-  };
-  cancelButton.addEventListener('click', closeMoveContextMenu);
-  okButton.addEventListener('click', apply);
-
-  addMoveActionsSection(entry, editGated);
-
-  const pair = document.createElement('div');
-  pair.className = 'move-context-pair';
-  moveContextMenu.appendChild(pair);
-  addGlyphSection(
-    'Move',
-    MOVE_GLYPHS,
-    () => draft.moveGlyph,
-    (glyphId) => {
-      draft.moveGlyph = draft.moveGlyph === glyphId ? null : glyphId;
-      updateOk();
-    },
-    '',
-    pair,
-  );
-  addGlyphSection(
-    'Position',
-    POSITION_GLYPHS,
-    () => draft.positionGlyph,
-    (glyphId) => {
-      draft.positionGlyph = draft.positionGlyph === glyphId ? null : glyphId;
-      updateOk();
-    },
-    'Shift+',
-    pair,
-  );
-
-  const textarea = addCommentEditor(draft, updateOk, apply);
-
-  footer.append(cancelButton, okButton);
-  moveContextMenu.appendChild(footer);
-  updateOk();
-  return textarea;
-}
-
-function openMoveContextMenu(event, entry) {
-  event.preventDefault();
-  if (!moveContextMenu) return;
-  const commentInput = buildMoveContextMenu(entry);
-
-  // Fill most of the moves panel's width, aligned to its left edge.
-  const panel = moveList?.closest('.movies-section');
-  const panelRect = panel?.getBoundingClientRect();
-  if (panelRect) {
-    moveContextMenu.style.width = `${Math.max(216, panelRect.width - 56)}px`;
-    moveContextMenu.style.left = `${panelRect.left + 8}px`;
-  }
-  moveContextMenu.hidden = false;
-  const { height } = moveContextMenu.getBoundingClientRect();
-  if (!panelRect) {
-    moveContextMenu.style.left = `${Math.min(event.clientX, window.innerWidth - moveContextMenu.getBoundingClientRect().width - 8)}px`;
-  }
-  // Keep the menu above the navigation footer: its bottom edge stops at the footer's top.
-  const footer = moveList?.closest('.movies-section')?.querySelector('.movies-panel-footer');
-  const bottomLimit = (footer ? footer.getBoundingClientRect().top : window.innerHeight) - 8;
-  const top = Math.min(event.clientY, bottomLimit - height);
-  moveContextMenu.style.top = `${Math.max(8, top)}px`;
-  commentInput.focus();
 }
 
 function onMove(orig, dest) {
@@ -1164,7 +902,7 @@ function applyMoveGlyphShortcut(index) {
   const glyphId = MOVE_GLYPH_IDS[index];
   if (!entry.san || glyphId === undefined) return;
   toggleMoveGlyph(entry, glyphId);
-  closeMoveContextMenu();
+  moveMenu.close();
 }
 
 function applyPositionGlyphShortcut(index) {
@@ -1172,12 +910,12 @@ function applyPositionGlyphShortcut(index) {
   const glyphId = POSITION_GLYPH_IDS[index];
   if (!entry.san || glyphId === undefined) return;
   togglePositionGlyph(entry, glyphId);
-  closeMoveContextMenu();
+  moveMenu.close();
 }
 
 document.addEventListener('keydown', (event) => {
-  if (event.key === 'Escape' && moveContextMenu && !moveContextMenu.hidden) {
-    closeMoveContextMenu();
+  if (event.key === 'Escape' && moveMenu.isOpen()) {
+    moveMenu.close();
     return;
   }
   if (event.key === 'Escape' && pendingPromotion) {
@@ -1348,7 +1086,7 @@ if (annotateBtn) {
   annotateBtn.addEventListener('click', (event) => {
     const entry = currentNode();
     if (entry === tree.root) return;
-    openMoveContextMenu(event, entry);
+    moveMenu.open(event, entry);
   });
 }
 
@@ -1823,8 +1561,8 @@ document.addEventListener('click', (event) => {
   // A target removed by a rebuild (glyph pick) is not an outside click.
   if (!event.target.isConnected) return;
   // The Annotate button opens the menu from its own click handler, which runs before this listener.
-  if (!moveContextMenu.hidden && !moveContextMenu.contains(event.target) && !annotateBtn?.contains(event.target)) {
-    closeMoveContextMenu();
+  if (moveMenu.isOpen() && !moveContextMenu.contains(event.target) && !annotateBtn?.contains(event.target)) {
+    moveMenu.close();
   }
 });
 
