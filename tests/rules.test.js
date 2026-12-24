@@ -1,0 +1,133 @@
+import { describe, expect, it } from 'vitest';
+import {
+  boardGrid,
+  fenOf,
+  isCheck,
+  isGameOver,
+  legalMoves,
+  playSan,
+  playUci,
+  positionFromFen,
+} from '../src/rules.js';
+
+const START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
+
+describe('positionFromFen', () => {
+  it('parses the start position', () => {
+    expect(positionFromFen(START)).not.toBeNull();
+  });
+
+  it('returns null for invalid FEN', () => {
+    expect(positionFromFen('not a fen')).toBeNull();
+  });
+
+  it('returns null for an illegal setup (no kings)', () => {
+    expect(positionFromFen('8/8/8/8/8/8/8/8 w - - 0 1')).toBeNull();
+  });
+});
+
+describe('fenOf', () => {
+  it('round-trips the start FEN', () => {
+    expect(fenOf(positionFromFen(START))).toBe(START);
+  });
+});
+
+describe('legalMoves', () => {
+  it('has 20 legal moves in the start position', () => {
+    expect(legalMoves(positionFromFen(START))).toHaveLength(20);
+  });
+
+  it('reports SAN, squares and colour in the move-tree shape', () => {
+    const e4 = legalMoves(positionFromFen(START)).find((m) => m.from === 'e2' && m.to === 'e4');
+    expect(e4).toMatchObject({ san: 'e4', from: 'e2', to: 'e4', promotion: null, color: 'w', moveNumber: 1 });
+  });
+
+  it('expands a promotion into four moves', () => {
+    const pos = positionFromFen('4k3/P7/8/8/8/8/8/4K3 w - - 0 1');
+    const promotions = legalMoves(pos).filter((m) => m.from === 'a7' && m.to === 'a8');
+    expect(promotions.map((m) => m.promotion).sort()).toEqual(['b', 'n', 'q', 'r']);
+  });
+});
+
+describe('playUci', () => {
+  it('plays a normal move and returns its record', () => {
+    const pos = positionFromFen(START);
+    expect(playUci(pos, 'e2e4')).toMatchObject({ san: 'e4', from: 'e2', to: 'e4', color: 'w', moveNumber: 1 });
+    // chessops only writes an en-passant square when a capture is possible, so '-' here.
+    expect(fenOf(pos)).toBe('rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1');
+  });
+
+  it('plays a promotion with an explicit promotion letter', () => {
+    const pos = positionFromFen('4k3/P7/8/8/8/8/8/4K3 w - - 0 1');
+    const move = playUci(pos, 'a7a8q');
+    expect(move).toMatchObject({ from: 'a7', to: 'a8', promotion: 'q', san: 'a8=Q+' });
+    expect(fenOf(pos)).toContain('Q');
+  });
+
+  it('maps castling to the king destination square', () => {
+    const pos = positionFromFen('r3k2r/8/8/8/8/8/8/R3K2R w KQkq - 0 1');
+    const move = playUci(pos, 'e1g1');
+    expect(move).toMatchObject({ from: 'e1', to: 'g1', san: 'O-O' });
+    expect(boardGrid(pos)[7][5]).toBe('wR');
+    expect(boardGrid(pos)[7][6]).toBe('wK');
+  });
+
+  it('maps queenside castling to c1', () => {
+    const pos = positionFromFen('r3k2r/8/8/8/8/8/8/R3K2R w KQkq - 0 1');
+    expect(playUci(pos, 'e1c1')).toMatchObject({ from: 'e1', to: 'c1', san: 'O-O-O' });
+  });
+
+  it('returns null for an illegal move', () => {
+    expect(playUci(positionFromFen(START), 'e2e5')).toBeNull();
+  });
+
+  it('returns null for malformed input', () => {
+    expect(playUci(positionFromFen(START), 'e2')).toBeNull();
+    expect(playUci(positionFromFen(START), undefined)).toBeNull();
+  });
+});
+
+describe('playSan', () => {
+  it('plays a SAN move, ignoring annotation suffixes', () => {
+    const pos = positionFromFen(START);
+    expect(playSan(pos, 'Nf3!?')).toMatchObject({ san: 'Nf3', from: 'g1', to: 'f3' });
+  });
+
+  it('returns null for an illegal SAN move', () => {
+    expect(playSan(positionFromFen(START), 'Ke2')).toBeNull();
+  });
+});
+
+describe('check and game end', () => {
+  it('detects check', () => {
+    expect(isCheck(positionFromFen('4k3/8/8/8/8/8/8/4K2R b K - 0 1'))).toBe(false);
+    expect(isCheck(positionFromFen('4k2R/8/8/8/8/8/8/4K3 b - - 0 1'))).toBe(true);
+  });
+
+  it("detects checkmate (Fool's mate)", () => {
+    const pos = positionFromFen(START);
+    for (const uci of ['f2f3', 'e7e5', 'g2g4', 'd8h4']) playUci(pos, uci);
+    expect(isCheck(pos)).toBe(true);
+    expect(isGameOver(pos)).toBe(true);
+    expect(legalMoves(pos)).toHaveLength(0);
+  });
+
+  it('is not over in the start position', () => {
+    expect(isGameOver(positionFromFen(START))).toBe(false);
+  });
+
+  it('detects insufficient material as game over', () => {
+    expect(isGameOver(positionFromFen('8/8/8/4k3/8/8/8/4K3 w - - 0 1'))).toBe(true);
+  });
+});
+
+describe('boardGrid', () => {
+  it('lists rank 8 first with piece codes and nulls for empty squares', () => {
+    const grid = boardGrid(positionFromFen(START));
+    expect(grid).toHaveLength(8);
+    expect(grid[0]).toEqual(['bR', 'bN', 'bB', 'bQ', 'bK', 'bB', 'bN', 'bR']);
+    expect(grid[1]).toEqual(Array(8).fill('bP'));
+    expect(grid[2]).toEqual(Array(8).fill(null));
+    expect(grid[7]).toEqual(['wR', 'wN', 'wB', 'wQ', 'wK', 'wB', 'wN', 'wR']);
+  });
+});
