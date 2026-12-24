@@ -3515,6 +3515,32 @@ main.strips-off .player-strip {
   text-transform: uppercase;
 }
 
+/* Header label with the dim "estimated" icon after the text. */
+.eval-col-label-estimated {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
+/* Small bordered "E" badge, the same style as the old database/estimate badges. */
+.eval-estimate-badge {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 13px;
+  height: 13px;
+  border-radius: 3px;
+  border: 1px solid color-mix(in srgb, var(--text-dim) 60%, transparent);
+  color: var(--text-dim);
+  font-size: 8px;
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: 0;
+  text-transform: none;
+  cursor: help;
+}
+
 .eval-col-move {
   min-width: 4.5em;
 }

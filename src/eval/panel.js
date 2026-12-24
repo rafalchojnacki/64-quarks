@@ -8,7 +8,7 @@ import {
   validateLichessToken,
   fetchLichessAccount,
   fetchLichessRatings,
-  FALLBACK_SPEED,
+  gameSpeed,
 } from './lichess.js';
 import { el, positionPopover, segmentedGroup } from '../ui.js';
 import { setSplitEnabled } from '../sidebar-split.js';
@@ -283,6 +283,25 @@ function attachTip(node, lines) {
   node.addEventListener('mouseleave', hideTip);
 }
 
+// Tooltip text for the dim "estimated" icon on the Peer chances and Play rate headers.
+const PEER_CHANCES_ESTIMATE_TIP = [
+  'Estimated by AI model (Maia3) using the Peer rating setting. If it is Auto, your linked Lichess rating for the game\'s speed is used (blitz if the time control is unknown). Without a connected account, or with no rating for that speed, 1500 is used. These are AI estimates, not game statistics, so their accuracy may vary.',
+];
+const PLAY_RATE_ESTIMATE_TIP = [
+  'Estimated by AI model: Maia3 for peers, using the Peer rating setting, and DSC-23M-FEN for masters. If the setting is Auto, your linked Lichess rating for the game\'s speed is used for peers (blitz if the time control is unknown). Without a connected account, or with no rating for that speed, 1500 is used. These are AI estimates, not game statistics, so their accuracy may vary.',
+];
+
+// Column header label with a dim icon marking the column as partly estimated.
+// Hovering the icon shows `lines` in the shared tooltip (see showTip).
+function estimatedLabel(text, lines) {
+  const wrap = el('span', 'eval-col-label eval-col-label-estimated', text);
+  const badge = el('span', 'eval-estimate-badge', 'E');
+  badge.setAttribute('aria-hidden', 'true');
+  wrap.append(badge);
+  attachTip(badge, lines);
+  return wrap;
+}
+
 // One tooltip element shared by all indicators. It sits on <body> with fixed
 // positioning, so the scrolling evaluation body cannot clip it, and it shows
 // without the browser's delay.
@@ -400,6 +419,9 @@ export class EvalPanel {
     // Moves already searched alone, by engineScores map, so each is tried once per position.
     this.explorerRefineTried = new WeakMap();
     this.fen = null;
+    // PGN TimeControl of the loaded game (null when unknown). Sets the speed whose
+    // rating Auto uses.
+    this.timeControl = null;
     // Errors the user has dismissed for the current evaluation session. Ephemeral:
     // cleared when a new session starts (evaluation toggled on or a new game loaded).
     this.hiddenErrors = new Set();
@@ -579,21 +601,30 @@ export class EvalPanel {
   // the manual setting (or 1500 when Auto has no account rating to use).
   effectivePeerRating() {
     if (this.settings.rating !== 'auto') return this.settings.rating;
+    return this.autoRating();
+  }
+
+  // Auto rating: the connected account's rating in the game's speed (from its
+  // TimeControl; blitz when unknown). 1500 without an account or a rating in that speed.
+  autoRating() {
+    const speed = gameSpeed(this.timeControl);
     const ratings = this.settings.lichessRatings;
-    const accountRating = ratings && typeof ratings[FALLBACK_SPEED] === 'number' ? ratings[FALLBACK_SPEED] : null;
+    const accountRating = ratings && typeof ratings[speed] === 'number' ? ratings[speed] : null;
     return accountRating ?? 1500;
   }
 
-  // Rating passed to Maia: the manual setting, or 1500 when Auto is selected.
+  // Rating passed to Maia: the manual setting, or the Auto rating.
   maiaRating() {
-    return this.settings.rating === 'auto' ? 1500 : this.settings.rating;
+    return this.effectivePeerRating();
   }
 
   // Called from the main board refresh.
-  setFen(fen, ancestors = null) {
-    if (fen === this.fen && ancestors === this.ancestors) return;
+  setFen(fen, ancestors = null, timeControl = null) {
+    const tc = timeControl || null;
+    if (fen === this.fen && ancestors === this.ancestors && tc === this.timeControl) return;
     this.fen = fen;
     this.ancestors = ancestors;
+    this.timeControl = tc;
     if (this.mode === 'engineLines' && this.enabled) this.run();
     if (this.mode === 'evaluationSummary' && this.enabled) this.runEvaluationSummary();
     if (this.mode === 'explorer') this.runExplorer();
@@ -1783,13 +1814,15 @@ export class EvalPanel {
     score.append(scoreHeaderWrap);
     if (chancesView !== 'off') {
       const wdl = header.querySelector('.eval-col-wdl');
-      const labelText =
-        chancesView === 'peers' ? 'Peer chances' : chancesView === 'masters' ? 'Masters chances' : 'Engine chances';
-      wdl.append(label(labelText));
+      if (chancesView === 'peers') {
+        wdl.append(estimatedLabel('Peer chances', PEER_CHANCES_ESTIMATE_TIP));
+      } else {
+        wdl.append(label(chancesView === 'masters' ? 'Masters chances' : 'Engine chances'));
+      }
     }
     if (playRateView !== 'off') {
       const circles = header.querySelector('.eval-col-circles');
-      circles.append(label('Play rate'));
+      circles.append(estimatedLabel('Play rate', PLAY_RATE_ESTIMATE_TIP));
     }
     return header;
   }
@@ -1821,7 +1854,7 @@ export class EvalPanel {
     header.append(el('span', 'eval-col eval-col-move'), scoreCol);
     if (this.settings.chancesView !== 'off') {
       const wdlCol = el('span', 'eval-col eval-col-wdl');
-      wdlCol.append(el('span', 'eval-col-label', 'Peer chances'));
+      wdlCol.append(estimatedLabel('Peer chances', PEER_CHANCES_ESTIMATE_TIP));
       header.append(wdlCol);
     }
     card.append(header);

@@ -646,7 +646,7 @@ function refresh() {
     ancestorFens.unshift(ancestor.fen);
     ancestor = parentOf(ancestor);
   }
-  evalPanel.setFen(currentFen, ancestorFens);
+  evalPanel.setFen(currentFen, ancestorFens, moveTree?.metadata?.TimeControl ?? null);
   renderMetaPanel();
   if (shareDialog && !shareDialog.hidden) updateShareDialog();
   saveState();
