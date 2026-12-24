@@ -31,6 +31,12 @@ export function placeholderWdl() {
   return wrap;
 }
 
+export function placeholderCircles() {
+  const wrap = el('div', 'eval-circles-wrap');
+  wrap.append(el('span', 'eval-skeleton eval-skeleton-circles'), el('span', 'eval-source-slot'));
+  return wrap;
+}
+
 // Peer chances from a database move's counts, in the mover's point of view
 // (buildWdl converts it to White's). Null when the move has no games.
 export function databaseWdl(counts, mover) {
