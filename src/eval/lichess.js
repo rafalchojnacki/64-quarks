@@ -133,6 +133,8 @@ export function createLichessClient({ fetch = globalThis.fetch, now = Date.now, 
 
   function enqueue(task) {
     const result = queue.then(task);
+    // The queue must go on after a failed task. That failure reaches the caller
+    // through `result`, so the queue copy is dropped on purpose.
     queue = result.catch(() => {});
     return result;
   }

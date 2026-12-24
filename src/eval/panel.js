@@ -265,7 +265,9 @@ export class EvalPanel {
     if (this.toggle) this.toggle.checked = this.enabled;
     if (value === 'off') {
       this.runId += 1;
-      this.engine?.cancel();
+      // Stops the worker (it holds tens of MB). The next evaluation creates a new engine.
+      this.engine?.terminate();
+      this.engine = null;
       this.view = null;
       this.explorer.clear();
       this.render();

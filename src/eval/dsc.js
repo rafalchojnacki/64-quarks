@@ -190,9 +190,11 @@ export async function loadDsc(onStatus) {
           const cacheResponse = new Response(bytes.buffer, {
             headers: { 'content-type': 'application/octet-stream' },
           });
-          cache.put(DSC_MODEL_URL, cacheResponse).catch(() => {});
-        } catch {
-          // ignore cache errors
+          cache.put(DSC_MODEL_URL, cacheResponse).catch((error) => {
+            console.warn('Could not store the evaluation model in the cache', error);
+          });
+        } catch (error) {
+          console.warn('Evaluation model cache is unavailable', error);
         }
       }
 
