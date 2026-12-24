@@ -226,3 +226,56 @@ describe('MoveTree', () => {
     expect(tree.hasAnnotations()).toBe(false);
   });
 });
+
+describe('MoveTree variation helpers', () => {
+  // e4 with main continuation e5 and a side variation c5; c5 has a continuation of its own (Nc6).
+  function buildVariationTree() {
+    const tree = new MoveTree(START);
+    const e4 = tree.addChild(tree.root, moveFields('e4'));
+    const e5 = tree.addChild(e4, moveFields('e5', { color: 'b' }));
+    const c5 = tree.addChild(e4, moveFields('c5', { color: 'b' }));
+    const nc6 = tree.addChild(c5, moveFields('Nc6', { moveNumber: 2 }));
+    tree.reindex();
+    return { tree, e4, e5, c5, nc6 };
+  }
+
+  it('isSideVariation is false for the root and main continuations, true for other children', () => {
+    const { tree, e4, e5, c5 } = buildVariationTree();
+    expect(tree.isSideVariation(tree.root)).toBe(false);
+    expect(tree.isSideVariation(e4)).toBe(false);
+    expect(tree.isSideVariation(e5)).toBe(false);
+    expect(tree.isSideVariation(c5)).toBe(true);
+  });
+
+  it('variationLevel counts side variations on the way back to the root', () => {
+    const { tree, e4, e5, c5, nc6 } = buildVariationTree();
+    expect(tree.variationLevel(tree.root)).toBe(0);
+    expect(tree.variationLevel(e5)).toBe(0);
+    expect(tree.variationLevel(c5)).toBe(1);
+    expect(tree.variationLevel(nc6)).toBe(1);
+    expect(tree.variationLevel(e4)).toBe(0);
+  });
+
+  it('variationHead returns the first move of the innermost variation, or null on the main line', () => {
+    const { tree, e5, c5, nc6 } = buildVariationTree();
+    expect(tree.variationHead(e5)).toBeNull();
+    expect(tree.variationHead(c5)).toBe(c5);
+    expect(tree.variationHead(nc6)).toBe(c5);
+  });
+
+  it('counts nested variations as level 2', () => {
+    const tree = new MoveTree(START);
+    const e4 = tree.addChild(tree.root, moveFields('e4'));
+    tree.addChild(e4, moveFields('e5', { color: 'b' }));
+    const c5 = tree.addChild(e4, moveFields('c5', { color: 'b' }));
+    const d5 = tree.addChild(c5, moveFields('d5', { moveNumber: 2 }));
+    tree.addChild(c5, moveFields('Nc6', { moveNumber: 2 }));
+    tree.reindex();
+    expect(tree.variationLevel(d5)).toBe(1);
+    const nc6 = tree.getNode(c5.children[1].id);
+    expect(tree.isSideVariation(nc6)).toBe(true);
+    expect(tree.variationLevel(nc6)).toBe(2);
+    // Nc6 starts its own variation inside c5, so it is its own head.
+    expect(tree.variationHead(nc6)).toBe(nc6);
+  });
+});

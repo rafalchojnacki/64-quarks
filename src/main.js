@@ -37,19 +37,17 @@ import { createDialog, createDropdown } from './ui.js';
 import {
   buildPgn,
   formatClockDisplay,
-  formatEngineEval,
   parsePgnGame,
 } from './pgn.js';
 import { materialOf, valueOfCounts } from './material.js';
 import { initSidebarSplit } from './sidebar-split.js';
 import { initMovesSettings, loadMoveLayout } from './move-layout.js';
+import { createMoveList } from './move-list.js';
 
 import {
   MoveTree,
   MOVE_GLYPHS,
-  MOVE_GLYPH_BY_ID,
   POSITION_GLYPHS,
-  POSITION_GLYPH_BY_ID,
 } from './tree.js';
 
 const MOVE_GLYPH_IDS = MOVE_GLYPHS.map((glyph) => glyph.id);
@@ -101,7 +99,6 @@ let flipped = false;
 let game = null;
 const tree = new MoveTree(START_FEN);
 let currentNodeId = tree.root.id;
-let lastScrolledNodeId = null;
 let selectionParentId = null;
 let selectionMainChildId = null;
 let selectedChildId = null;
@@ -109,6 +106,18 @@ let pendingPromotion = null;
 let pendingConfirm = null;
 let importOverrideConfirmed = false;// How the move list shows moves: 'inline', 'columns' or 'mixed'.
 let moveLayout = loadMoveLayout();
+const moveListView = createMoveList({
+  elements: { moveList, moveSelector },
+  tree,
+  getCurrentNodeId: () => currentNodeId,
+  getSelectedChildId: () => selectedChildId,
+  setSelectedChildId: (id) => {
+    selectedChildId = id;
+  },
+  getMoveLayout: () => moveLayout,
+  onGoto: (id) => goto(id),
+  onContextMenu: (event, entry) => openMoveContextMenu(event, entry),
+});
 let pendingImportChord = false;
 let pendingImportChordTimeout = null;
 let showDests = getBool(`${KEY_PREFIX}showDests`, true);
@@ -399,9 +408,9 @@ function refresh() {
   if (clearMovesBtn) clearMovesBtn.disabled = tree.root.children.length === 0 && currentFen === START_FEN;
   if (annotateBtn) annotateBtn.disabled = currentNode() === tree.root;
   if (clearAnnotationsBtn) clearAnnotationsBtn.disabled = !tree.hasAnnotations();
-  renderMoveList();
-  renderMoveSelector();
-  ensureActiveMoveVisible();
+  moveListView.render();
+  moveListView.renderSelector();
+  moveListView.ensureActiveVisible();
   const ancestorFens = [];
   let ancestor = currentNode();
   while (ancestor) {
@@ -414,402 +423,6 @@ function refresh() {
   saveState();
 }
 
-function ensureActiveMoveVisible() {
-  if (!moveList || lastScrolledNodeId === currentNodeId) return;
-
-  const container = moveList.closest('.movies-panel-body');
-  if (!container || !container.clientHeight) return;
-  lastScrolledNodeId = currentNodeId;
-
-  const active = moveList.querySelector('.move-ply.active');
-  if (!active) {
-    container.scrollTop = 0;
-    container.scrollLeft = 0;
-    return;
-  }
-
-  const line = active.closest('.move-line') || active;
-  const lineRect = line.getBoundingClientRect();
-  const containerRect = container.getBoundingClientRect();
-  const margin = 8;
-  const top = containerRect.top + margin;
-  const bottom = containerRect.bottom - margin;
-  const left = containerRect.left + margin;
-  const right = containerRect.right - margin;
-
-  // Rows of the main move list. Variations shown inline have no row of their own,
-  // so the second-line rule only applies to the row layout.
-  const rows = [...moveList.querySelectorAll('.move-line')];
-  const index = rows.indexOf(line);
-  const maxScroll = container.scrollHeight - container.clientHeight;
-  const atBottom = container.scrollTop >= maxScroll - 1;
-
-  if (index >= 1 && !atBottom) {
-    // Put the active line on the third visible row. The first row (the first
-    // two moves) is left to the normal visibility rule below.
-    const step = rows[1].getBoundingClientRect().top - rows[0].getBoundingClientRect().top;
-    const padTop = parseFloat(getComputedStyle(container).paddingTop) || 0;
-    const thirdRowTop = containerRect.top + padTop + 2 * step;
-    const next = container.scrollTop + (lineRect.top - thirdRowTop);
-    container.scrollTop = Math.min(Math.max(next, 0), maxScroll);
-  } else if (lineRect.top < top) {
-    container.scrollTop -= top - lineRect.top;
-  } else if (lineRect.bottom > bottom) {
-    container.scrollTop += lineRect.bottom - bottom;
-  }
-
-  if (lineRect.left < left) {
-    container.scrollLeft -= left - lineRect.left;
-  } else if (lineRect.right > right) {
-    container.scrollLeft += lineRect.right - right;
-  }
-}
-
-// Comment text shown under (columns) or after (inline) its move. Clicking it
-// selects the move; right-click opens the same menu as the move.
-function createCommentButton(entry, inline = false) {
-  const button = document.createElement('button');
-  button.type = 'button';
-  button.className = inline ? 'move-comment move-comment-inline' : 'move-comment';
-  button.textContent = entry.comment;
-  button.title = 'Comment: click to select the move, right-click to edit';
-  button.addEventListener('click', () => goto(entry.id));
-  button.addEventListener('contextmenu', (event) => openMoveContextMenu(event, entry));
-  return button;
-}
-
-function createCommentRow(entry) {
-  const row = document.createElement('div');
-  row.className = 'move-comment-row';
-  row.appendChild(createCommentButton(entry));
-  return row;
-}
-
-function createMoveButton(entry) {
-  const button = document.createElement('button');
-  button.type = 'button';
-  button.className = `move-ply${entry.id === currentNodeId ? ' active' : ''}`;
-  if (MOVE_GLYPH_BY_ID.has(entry.moveGlyph)) {
-    button.dataset.moveGlyph = String(entry.moveGlyph);
-  }
-
-  const san = document.createElement('span');
-  san.className = 'move-san';
-  san.textContent = entry.san;
-  button.appendChild(san);
-
-  const moveGlyph = MOVE_GLYPH_BY_ID.get(entry.moveGlyph);
-  if (moveGlyph) {
-    const glyph = document.createElement('span');
-    glyph.className = 'move-glyph';
-    glyph.textContent = moveGlyph.symbol;
-    glyph.title = moveGlyph.name;
-    button.appendChild(glyph);
-  }
-
-  const positionGlyph = POSITION_GLYPH_BY_ID.get(entry.positionGlyph);
-  if (positionGlyph) {
-    const glyph = document.createElement('span');
-    glyph.className = 'position-glyph';
-    glyph.textContent = positionGlyph.symbol;
-    glyph.title = positionGlyph.name;
-    button.appendChild(glyph);
-  }
-
-  const engineEval = formatEngineEval(entry.engineEval);
-  if (engineEval) {
-    const evaluation = document.createElement('span');
-    evaluation.className = 'move-eval';
-    evaluation.textContent = engineEval;
-    button.appendChild(evaluation);
-  }
-
-  const annotations = [
-    moveGlyph?.name,
-    positionGlyph?.name,
-    engineEval ? `engine evaluation ${engineEval}` : null,
-  ].filter(Boolean);
-  button.setAttribute(
-    'aria-label',
-    `Move ${entry.moveNumber}${entry.color === 'w' ? ', White' : ', Black'}: ${entry.san}${annotations.length ? `, ${annotations.join(', ')}` : ''}`,
-  );
-  button.addEventListener('click', () => goto(entry.id));
-  button.addEventListener('contextmenu', (event) => openMoveContextMenu(event, entry));
-  return button;
-}
-
-function updateMoveCellWidth() {
-  if (!moveList) return;
-
-  const lines = [...moveList.querySelectorAll('.move-line')];
-  if (!lines.length || !moveList.clientWidth) {
-    moveList.style.removeProperty('--move-cell-width');
-    return;
-  }
-
-  const listRect = moveList.getBoundingClientRect();
-  const listWidth = moveList.clientWidth;
-  const firstLine = lines[0];
-  const numberWidth = firstLine.querySelector('.move-number')?.getBoundingClientRect().width || 0;
-  const gap = parseFloat(getComputedStyle(firstLine).columnGap) || 0;
-
-  moveList.style.setProperty('--move-cell-width', 'max-content');
-
-  let widest = 0;
-  let minAvailable = listWidth;
-  for (const line of lines) {
-    const indent = Math.max(0, line.getBoundingClientRect().left - listRect.left);
-    minAvailable = Math.min(minAvailable, listWidth - indent - numberWidth - gap * 2);
-    for (const cell of line.querySelectorAll('.move-cell')) {
-      widest = Math.max(widest, cell.getBoundingClientRect().width);
-    }
-  }
-
-  const maxCellWidth = Math.max(0, Math.floor(minAvailable / 2));
-  moveList.style.setProperty(
-    '--move-cell-width',
-    `min(max(var(--move-cell-min-width), ${Math.ceil(widest)}px), ${maxCellWidth}px)`,
-  );
-}
-
-function renderMoveList() {
-  if (!moveList) return;
-
-  if (!tree.root.children.length) {
-    const empty = document.createElement('div');
-    empty.className = 'move-list-empty';
-    empty.textContent = 'No moves yet';
-    moveList.replaceChildren(empty);
-    moveList.style.removeProperty('--move-cell-width');
-    return;
-  }
-
-  const createLine = () => {
-    const line = document.createElement('div');
-    line.className = 'move-line';
-    const number = document.createElement('span');
-    number.className = 'move-number';
-    const white = document.createElement('span');
-    white.className = 'move-cell';
-    const black = document.createElement('span');
-    black.className = 'move-cell';
-    line.append(number, white, black);
-    return { el: line, number, white, black, started: false };
-  };
-
-  const createVariationGroup = () => {
-    const group = document.createElement('div');
-    group.className = 'variation-group';
-    return group;
-  };
-
-  const appendMove = (line, node) => {
-    if (!line.started) {
-      line.number.textContent = `${node.moveNumber}${node.color === 'w' ? '.' : '...'}`;
-      line.started = true;
-    }
-    const cell = node.color === 'w' ? line.white : line.black;
-    cell.replaceChildren(createMoveButton(node));
-  };
-
-  const renderSequence = (startNode, initialVariations = []) => {
-    const fragment = document.createDocumentFragment();
-    // A round is a white move and the black move after it. A comment ends the
-    // row it follows, so a black move after a white comment starts a new row.
-    // A black move with its own comment also starts a new row, so the commented
-    // move is on a line of its own.
-    let row = null;
-    let roundOpen = false;
-    let afterRow = [...initialVariations];
-    let carried = [];
-
-    // Each move row starts a band. The row's comment and variations join that band,
-    // so a move and everything attached to it share one stripe.
-    let band = null;
-    const emit = (el, startsBand = false) => {
-      if (startsBand || !band) {
-        band = document.createElement('div');
-        band.className = 'move-band';
-        fragment.appendChild(band);
-      }
-      band.appendChild(el);
-    };
-    const bandTarget = { appendChild: (el) => emit(el) };
-
-    const appendVariationGroups = (variations) => {
-      variations.forEach((variation) => {
-        appendVariation(bandTarget, variation);
-      });
-    };
-
-    const closeRow = () => {
-      if (!row) return;
-      emit(row.el, true);
-      row = null;
-    };
-
-    const flushRound = () => {
-      closeRow();
-      if (!roundOpen) return;
-      roundOpen = false;
-      appendVariationGroups(afterRow);
-      afterRow = carried;
-      carried = [];
-    };
-
-    let node = startNode;
-    while (node) {
-      if (node.color === 'w' || !roundOpen) {
-        flushRound();
-        row = createLine();
-        roundOpen = true;
-      } else if (!row || node.comment) {
-        // Here the open row holds the white move, so closing it leaves that move alone.
-        closeRow();
-        row = createLine();
-      }
-
-      appendMove(row, node);
-      const sideVariations = node.children.filter(
-        (child) => child.id !== node.mainChildId,
-      );
-      if (node.color === 'w') {
-        afterRow.push(...sideVariations);
-      } else {
-        carried.push(...sideVariations);
-      }
-
-      if (node.comment) {
-        closeRow();
-        emit(createCommentRow(node));
-      }
-
-      node = tree.mainChildOf(node);
-      if (!node || node.color === 'w') flushRound();
-    }
-    flushRound();
-    appendVariationGroups(afterRow);
-    return fragment;
-  };
-
-  const parenthesis = (text) => {
-    const span = document.createElement('span');
-    span.className = 'move-paren';
-    span.textContent = text;
-    return span;
-  };
-
-  // Inline layout: the whole line is one run of wrapping text. A variation is
-  // written in parentheses right after the move it replaces, and the line
-  // continues after it. `alternatives` are the variations that replace startNode.
-  const flowInline = (wrap, startNode, alternatives) => {
-    let needNumber = true;
-    let alts = alternatives;
-
-    const appendAlternatives = (variations) => {
-      variations.forEach((variation) => {
-        wrap.appendChild(parenthesis('('));
-        flowInline(wrap, variation, []);
-        wrap.appendChild(parenthesis(')'));
-      });
-      needNumber = true;
-    };
-
-    for (let node = startNode; node; node = tree.mainChildOf(node)) {
-      if (needNumber || node.color === 'w') {
-        const number = document.createElement('span');
-        number.className = 'move-number';
-        number.textContent = `${node.moveNumber}${node.color === 'w' ? '.' : '...'}`;
-        wrap.appendChild(number);
-      }
-      needNumber = false;
-      wrap.appendChild(createMoveButton(node));
-      if (node.comment) {
-        wrap.appendChild(createCommentButton(node, true));
-        needNumber = true;
-      }
-
-      if (alts.length) appendAlternatives(alts);
-      alts = node.children.filter((child) => child.id !== node.mainChildId);
-    }
-    if (alts.length) appendAlternatives(alts);
-  };
-
-  const renderInlineSequence = (startNode, alternatives = []) => {
-    const wrap = document.createElement('div');
-    wrap.className = 'move-inline';
-    flowInline(wrap, startNode, alternatives);
-    return wrap;
-  };
-
-  // Adds one top-level variation to target. Columns: an indented block of
-  // columns. Mixed: an indented block of text. Inline (only when the game has
-  // no main line): a parenthesised line of text.
-  const appendVariation = (target, variation) => {
-    if (moveLayout === 'columns' || moveLayout === 'mixed') {
-      const group = createVariationGroup();
-      group.appendChild(moveLayout === 'columns' ? renderSequence(variation) : renderInlineSequence(variation));
-      target.appendChild(group);
-      return;
-    }
-    const wrap = renderInlineSequence(variation);
-    wrap.prepend(parenthesis('('));
-    wrap.append(parenthesis(')'));
-    target.appendChild(wrap);
-  };
-
-  const moves = document.createDocumentFragment();
-  const rootVariations = tree.root.children.filter(
-    (child) => child.id !== tree.root.mainChildId,
-  );
-  const main = tree.mainChildOf(tree.root);
-  if (main) {
-    moves.appendChild(
-      moveLayout === 'inline'
-        ? renderInlineSequence(main, rootVariations)
-        : renderSequence(main, rootVariations),
-    );
-  } else {
-    rootVariations.forEach((variation) => {
-      appendVariation(moves, variation);
-    });
-  }
-
-  moveList.replaceChildren(moves);
-  updateMoveCellWidth();
-}
-
-function renderMoveSelector() {
-  if (!moveSelector) return;
-
-  const node = currentNode();
-  const candidates = tree.orderedChildren(node);
-  if (candidates.length <= 1) {
-    moveSelector.hidden = true;
-    moveSelector.replaceChildren();
-    return;
-  }
-
-  moveSelector.hidden = false;
-  moveSelector.replaceChildren(
-    ...candidates.map((child) => {
-      const button = document.createElement('button');
-      button.type = 'button';
-      button.className = `move-choice${child.id === selectedChildId ? ' selected' : ''}`;
-      button.textContent = child.san;
-      button.title = child.id === node.mainChildId
-        ? `Main line: ${child.san}`
-        : `Variation: ${child.san}`;
-      button.setAttribute('aria-pressed', String(child.id === selectedChildId));
-      button.addEventListener('click', () => goto(child.id));
-      return button;
-    }),
-  );
-
-  const selected = moveSelector.querySelector('.move-choice.selected');
-  selected?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-}
-
 function goto(id) {
   const entry = tree.getNode(id);
   if (!entry) return;
@@ -817,16 +430,6 @@ function goto(id) {
   currentFen = entry.fen;
   game = positionFromFen(currentFen);
   refresh();
-}
-
-function cycleMoveSelection(direction) {
-  const candidates = tree.orderedChildren(currentNode());
-  if (candidates.length <= 1) return;
-
-  const index = candidates.findIndex((child) => child.id === selectedChildId);
-  const start = index < 0 ? 0 : index;
-  selectedChildId = candidates[(start + direction + candidates.length) % candidates.length].id;
-  renderMoveSelector();
 }
 
 function gotoSelectedChild() {
@@ -891,29 +494,6 @@ function playUciLine(ucis) {
 
 evalPanel.onPickLine = playUciLine;
 evalPanel.onLinesChange = (lines) => ground.setAutoShapes(engineArrowShapes(lines));
-
-function isSideVariation(entry) {
-  const parent = tree.parentOf(entry);
-  return Boolean(parent && parent.mainChildId !== entry.id);
-}
-
-// Number of side-variation moves from entry back to the root: 0 on the main line, 1 for a variation
-// of the main line, 2 for a variation inside a variation, and so on.
-function variationLevel(entry) {
-  let level = 0;
-  for (let node = entry; tree.parentOf(node); node = tree.parentOf(node)) {
-    if (isSideVariation(node)) level += 1;
-  }
-  return level;
-}
-
-// First move of the innermost variation containing entry (entry itself if it starts one), or null on the main line.
-function variationHead(entry) {
-  for (let node = entry; tree.parentOf(node); node = tree.parentOf(node)) {
-    if (isSideVariation(node)) return node;
-  }
-  return null;
-}
 
 function toggleMoveGlyph(entry, glyphId) {
   if (tree.toggleMoveGlyph(entry, glyphId)) refresh();
@@ -982,11 +562,11 @@ function addMoveActionsSection(entry, gated) {
   // Make main line: the path from the root to the variation becomes the main line.
   // Level 2+ (variation inside a variation) also gets Promote variation:
   // Promote variation swaps the head with its sibling that is the main continuation, both after the same move.
-  const head = variationHead(entry);
+  const head = tree.variationHead(entry);
   if (head) {
     addMenuActionButton(left, 'Make main line', MENU_ICON_MAIN_LINE, () => makeMainLine(head), gated);
   }
-  if (head && variationLevel(head) >= 2) {
+  if (head && tree.variationLevel(head) >= 2) {
     addMenuActionButton(left, 'Promote variation', MENU_ICON_PROMOTE, () => promoteVariation(head), gated);
   }
   addMenuActionButton(right, 'Delete from here', MENU_ICON_DELETE, () => deleteMove(entry), gated);
@@ -1156,7 +736,7 @@ function resetGame() {
   game = positionFromFen(START_FEN);
   tree.reset(START_FEN);
   currentNodeId = tree.root.id;
-  lastScrolledNodeId = null;
+  moveListView.resetScroll();
   resetMoveSelection();
   evalPanel.startEvaluationSession();
   evalPanel.setExplorerLichessSpeed('all', { run: false });
@@ -1378,7 +958,7 @@ function importFen(fen) {
   flipped = color === 'b';
   tree.reset(trimmed);
   currentNodeId = tree.root.id;
-  lastScrolledNodeId = null;
+  moveListView.resetScroll();
   resetMoveSelection();
   evalPanel.startEvaluationSession();
   refresh();
@@ -1391,7 +971,7 @@ function importPgn(pgn, playerColor = null) {
   try {
     tree.setRoot(parsed.tree.root);
     currentNodeId = parsed.end.id;
-    lastScrolledNodeId = null;
+    moveListView.resetScroll();
     currentFen = parsed.end.fen;
     game = positionFromFen(parsed.end.fen);
     if (playerColor) {
@@ -1755,10 +1335,10 @@ document.addEventListener('keydown', (event) => {
       gotoSelectedChild();
     } else if (event.key === 'ArrowUp') {
       event.preventDefault();
-      cycleMoveSelection(-1);
+      moveListView.cycleSelection(-1);
     } else if (event.key === 'ArrowDown') {
       event.preventDefault();
-      cycleMoveSelection(1);
+      moveListView.cycleSelection(1);
     }
   }
 });
@@ -2280,17 +1860,6 @@ document.addEventListener('visibilitychange', () => {
 });
 initMovesSettings(moveLayout, (value) => {
   moveLayout = value;
-  renderMoveList();
+  moveListView.render();
 });
 refresh();
-
-if (moveList) {
-  let lastMoveListWidth = moveList.clientWidth;
-  const moveListResizeObserver = new ResizeObserver((entries) => {
-    const width = entries[0].contentRect.width;
-    if (width === lastMoveListWidth) return;
-    lastMoveListWidth = width;
-    updateMoveCellWidth();
-  });
-  moveListResizeObserver.observe(moveList);
-}

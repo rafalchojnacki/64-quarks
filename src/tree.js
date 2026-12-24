@@ -141,6 +141,30 @@ export class MoveTree {
     return [main, ...node.children.filter((child) => child.id !== main.id)];
   }
 
+  // True when node is a side variation: its parent's main continuation is another move.
+  isSideVariation(node) {
+    const parent = this.parentOf(node);
+    return Boolean(parent && parent.mainChildId !== node.id);
+  }
+
+  // Number of side-variation moves from node back to the root: 0 on the main line, 1 for a variation
+  // of the main line, 2 for a variation inside a variation, and so on.
+  variationLevel(node) {
+    let level = 0;
+    for (let current = node; this.parentOf(current); current = this.parentOf(current)) {
+      if (this.isSideVariation(current)) level += 1;
+    }
+    return level;
+  }
+
+  // First move of the innermost variation containing node (node itself if it starts one), or null on the main line.
+  variationHead(node) {
+    for (let current = node; this.parentOf(current); current = this.parentOf(current)) {
+      if (this.isSideVariation(current)) return current;
+    }
+    return null;
+  }
+
   // True when entry is root itself or lies below it.
   isInSubtree(root, entry) {
     let current = entry;
