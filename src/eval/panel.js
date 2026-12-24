@@ -1,6 +1,5 @@
 import { StockfishEngine } from './stockfish.js';
-import { pawnStructureName } from './pawn-structure.js';
-import { loadMaia, MAIA_MODEL_URL, scoreMoves, predictPositionWdl } from './maia.js';
+import { loadMaia, MAIA_MODEL_URL, scoreMoves } from './maia.js';
 import { DSC_MASTERS_QUERY, DSC_MODEL_URL, loadDsc, predictDsc } from './dsc.js';
 import {
   fetchMastersDatabase,
@@ -15,6 +14,17 @@ import {
 } from './lichess.js';
 import { createDropdown, el, positionPopover, segmentedGroup } from '../ui.js';
 import { setSplitEnabled } from '../sidebar-split.js';
+import { createEvaluationSummary } from './summary.js';
+import {
+  MSG_CHANCES_FAILED,
+  MSG_DOWNLOAD_FAILED,
+  MSG_ENGINE_FAILED,
+  MSG_EXPLORER_FAILED,
+  MSG_MOVE_PROBABILITY_FAILED,
+  placeholderWdl,
+  scoreSourceSlot,
+  userFacingError,
+} from './shared.js';
 import { attachTip, estimatedLabel, hideTip, PEER_CHANCES_ESTIMATE_TIP, PLAY_RATE_ESTIMATE_TIP } from './tooltip.js';
 import {
   formatGameCount,
@@ -29,8 +39,6 @@ import {
 import {
   applyUci,
   boardGrid,
-  materialSummary,
-  START_FEN,
   sideToMoveOfFen,
   uciLineParts,
   uciToSan,
@@ -73,26 +81,6 @@ const EXPLORER_FIRST_YEAR = 1952;
 const EXACT_REFINE_FACTOR = 4;
 // Outer size of the move preview in pixels, frame included.
 const PREVIEW_SIZE = 200;
-// Placement, side to move, castling and en passant fields of the starting position.
-const INITIAL_POSITION = START_FEN.split(' ').slice(0, 4).join(' ');
-
-// Progress bar for the Maia model download (see loadMaia in maia.js). Shown only
-// during the download phase: a determinate fill when the total size is known,
-// and an indeterminate sweep otherwise.
-// User-facing failure sentences name the feature that is unavailable, never the
-// underlying engine, model or endpoint. The technical detail goes to the console.
-const MSG_DOWNLOAD_FAILED = 'Evaluation model download failed. Check your connection and try again.';
-const MSG_ENGINE_FAILED = 'Engine analysis is unavailable right now. Try again in a moment.';
-const MSG_MOVE_PROBABILITY_FAILED = 'Move probability estimates are unavailable right now. Check your connection and try again.';
-const MSG_CHANCES_FAILED = 'Predicted win/draw/loss rates are unavailable right now. Check your connection and try again.';
-const MSG_PEER_STATS_FAILED = 'Peer game statistics are unavailable right now. Check your connection and try again.';
-const MSG_EXPLORER_FAILED = 'The opening explorer is unavailable right now. Check your connection and try again.';
-
-function userFacingError(userMessage, error) {
-  console.warn(userMessage, error);
-  return userMessage;
-}
-
 function maiaProgressElement(status) {
   const wrap = el('div', 'eval-progress');
   wrap.setAttribute('role', 'progressbar');
@@ -277,22 +265,6 @@ function sourceSlot(source, databaseName, games = null, hasToken = true) {
   return el('span', 'eval-source-slot');
 }
 
-// Indicator for the Score column: T when the score comes from the tablebase,
-// E when it comes from the engine evaluation.
-function scoreSourceSlot(source) {
-  // No score-source indicators remain; keep an empty fixed-width slot.
-  return el('span', 'eval-source-slot');
-}
-
-// Placeholders use the same wrappers and widths as the final cells, so the
-// skeleton sits exactly where the value will appear. The empty slot keeps the
-// space that the D/E badge takes up.
-function placeholderWdl() {
-  const wrap = el('div', 'eval-wdl-wrap');
-  wrap.append(el('span', 'eval-skeleton eval-skeleton-wdl'), el('span', 'eval-source-slot'));
-  return wrap;
-}
-
 function placeholderCircles() {
   const wrap = el('div', 'eval-circles-wrap');
   wrap.append(el('span', 'eval-skeleton eval-skeleton-circles'), el('span', 'eval-source-slot'));
@@ -318,8 +290,6 @@ export class EvalPanel {
     this.preview = null;
     // Finished evaluations by FEN, for the current analysis settings.
     this.cache = new Map();
-    this.summaryCache = new Map();
-    this.openingCache = new Map();
     this.ancestors = null;
     this.hoverFen = null;
     // Called with a UCI line (from the current position) when a continuation move is clicked.
@@ -383,6 +353,29 @@ export class EvalPanel {
     this.engine = null;
     this.runId = 0;
     this.view = null;
+    this.summary = createEvaluationSummary({
+      elements: { body: this.body },
+      getFen: () => this.fen,
+      getAncestors: () => this.ancestors,
+      getEnabled: () => this.enabled,
+      getSettings: () => this.settings,
+      getExplorerLichessSpeed: () => this.explorerLichessSpeed,
+      getEngine: () => this.engine,
+      ensureEngine: () => (this.engine ??= new StockfishEngine()),
+      getView: () => this.view,
+      setView: (view) => {
+        this.view = view;
+      },
+      nextRunId: () => ++this.runId,
+      isCurrent: (runId) => runId === this.runId,
+      getHiddenErrors: () => this.hiddenErrors,
+      effectivePeerRating: () => this.effectivePeerRating(),
+      maiaRating: () => this.maiaRating(),
+      refresh: () => this.render(),
+      progressSlot: (view) => this.progressSlot(view),
+      errorLine: (message) => this.errorLine(message),
+      buildWdl: (...args) => this.buildWdl(...args),
+    });
 
     this.buildControls(doc);
     this.syncControls();
@@ -776,7 +769,7 @@ export class EvalPanel {
     const affectsAnalysis = Object.keys(patch).some((key) => !displayOnly.includes(key));
     if (affectsAnalysis) {
       this.cache.clear();
-      this.summaryCache.clear();
+      this.summary.clear();
       if (this.mode === 'engineLines') this.run();
       if (this.mode === 'evaluationSummary') this.runEvaluationSummary();
       if (this.mode === 'explorer') this.runExplorer();
@@ -1506,190 +1499,9 @@ export class EvalPanel {
     this.render();
   }
 
-  async runEvaluationSummary() {
-    const runId = ++this.runId;
-    const fen = this.fen;
-    if (!this.enabled || !fen) {
-      this.view = {
-        state: 'done',
-        fen,
-        score: null,
-        peerChances: null,
-        opening: null,
-        pawnStructure: null,
-        material: materialSummary(fen || ''),
-        errors: [],
-      };
-      this.render();
-      return;
-    }
-
-    const key = `summary|${this.settings.chancesView}|${fen}`;
-    const cached = this.summaryCache.get(key);
-    if (cached) {
-      this.engine?.cancel();
-      this.summaryCache.delete(key);
-      this.summaryCache.set(key, cached);
-      this.view = { ...cached, fen };
-      this.render();
-      return;
-    }
-
-    this.view = {
-      state: 'loading',
-      fen,
-      score: null,
-      peerChances: null,
-      opening: null,
-      pawnStructure: null,
-      material: materialSummary(fen),
-      progress: 0,
-      errors: [],
-    };
-    this.render();
-
-    this.engine ??= new StockfishEngine();
-    const errors = [];
-    let score = null;
-    let engineWdl = null;
-
-    try {
-      await this.engine.ready;
-    } catch (error) {
-      if (runId !== this.runId) return;
-      const message = userFacingError(MSG_ENGINE_FAILED, error);
-      this.view = { state: 'error', fen, message, errors: [message] };
-      this.render();
-      return;
-    }
-
-    this.view = {
-      ...this.view,
-      state: 'searching',
-      progress: 0,
-    };
-    this.render();
-
-    try {
-      const result = await this.engine.analyze({
-        fen,
-        multiPV: 1,
-        nodes: QUALITY_LEVELS[this.settings.quality].nodes,
-        onProgress: (progress) => {
-          if (runId !== this.runId) return;
-          this.view = { ...this.view, progress };
-          this.render();
-        },
-      });
-      if (runId !== this.runId) return;
-      if (result.error) throw new Error(result.error.message);
-      if (!result.cancelled && result.lines?.length) {
-        score = result.lines[0].score;
-        engineWdl = result.lines[0].wdl ?? null;
-      }
-    } catch (error) {
-      if (runId !== this.runId) return;
-      errors.push(userFacingError(MSG_ENGINE_FAILED, error));
-    }
-
-    let peerChances = null;
-    let peerStats = null;
-    if (this.settings.chancesView === 'engine') {
-      if (engineWdl) peerChances = { source: 'engine', wdl: engineWdl };
-    } else if (this.settings.chancesView === 'peers') {
-      const token = this.settings.token;
-      if (token) {
-        try {
-          const peerDb = await fetchPeerDatabase({
-            fen,
-            rating: this.effectivePeerRating(),
-            speed: this.explorerLichessSpeed === 'all' ? ALL_SPEEDS : this.explorerLichessSpeed,
-            token,
-          });
-          if (runId !== this.runId) return;
-          const total = peerDb.total || [...peerDb.moves.values()].reduce((sum, counts) => sum + counts.white + counts.draws + counts.black, 0);
-          if (total > 0) {
-            let games = 0;
-            let ratingSum = 0;
-            for (const counts of peerDb.moves.values()) {
-              const gameCount = counts.white + counts.draws + counts.black;
-              games += gameCount;
-              if (typeof counts.averageRating === 'number') ratingSum += counts.averageRating * gameCount;
-            }
-            peerStats = {
-              games: total,
-              averageRating: games > 0 ? ratingSum / games : null,
-            };
-          }
-        } catch (error) {
-          if (runId !== this.runId) return;
-          errors.push(userFacingError(MSG_PEER_STATS_FAILED, error));
-        }
-      }
-      try {
-        await loadMaia();
-      } catch (error) {
-        if (runId !== this.runId) return;
-        errors.push(userFacingError(MSG_DOWNLOAD_FAILED, error));
-      }
-      if (!errors.includes(MSG_DOWNLOAD_FAILED)) {
-        try {
-          const wdl = await predictPositionWdl({ fen, rating: this.maiaRating() });
-          if (wdl) peerChances = { source: 'maia', wdl };
-        } catch (error) {
-          if (runId !== this.runId) return;
-          errors.push(userFacingError(MSG_CHANCES_FAILED, error));
-        }
-      }
-    }
-
-    let opening = this.openingCache.get(fen);
-    if (opening === undefined) {
-      opening = await this.resolveOpeningName(fen, this.ancestors, runId);
-      if (runId !== this.runId) return;
-      this.openingCache.set(fen, opening);
-    }
-
-    const pawnStructure = await pawnStructureName(fen);
-    if (runId !== this.runId) return;
-    const view = {
-      state: 'done',
-      fen,
-      score,
-      peerChances,
-      peerStats,
-      opening,
-      pawnStructure,
-      progress: 1,
-      material: materialSummary(fen),
-      errors: [...errors],
-    };
-    this.view = view;
-    if (!errors.length) {
-      this.summaryCache.delete(key);
-      this.summaryCache.set(key, view);
-      while (this.summaryCache.size > CACHE_SIZE) {
-        this.summaryCache.delete(this.summaryCache.keys().next().value);
-      }
-    }
-    this.render();
-  }
-
-  async resolveOpeningName(fen, ancestors, runId) {
-    const candidates = ancestors ? [...ancestors].reverse() : [fen];
-    const limit = Math.min(candidates.length, 40);
-    for (let i = 0; i < limit; i += 1) {
-      if (runId !== this.runId) return null;
-      const candidate = candidates[i];
-      try {
-        const db = await fetchMastersDatabase({ fen: candidate, token: this.settings.token || '' });
-        if (runId !== this.runId) return null;
-        if (db?.opening?.name) return db.opening;
-      } catch {
-        // Keep trying older positions; a failed lookup should not stop the search.
-      }
-    }
-    return null;
+  // Evaluation Summary: runs the analysis and renders the card (see summary.js).
+  runEvaluationSummary() {
+    return this.summary.run();
   }
 
   async scoreWithMaia({ runId, fen, lines, rating, wantPeerWdl, wantPeerProb, wantMasters }) {
@@ -1752,110 +1564,10 @@ export class EvalPanel {
     return header;
   }
 
+  // Evaluation Summary card (see summary.js).
   renderEvaluationSummary() {
-    this.body.replaceChildren();
-    hideTip();
-    if (!this.view || !this.view.fen) {
-      this.body.append(el('p', 'eval-empty', 'No position.'));
-      return;
-    }
-    const view = this.view;
-    if (view.state === 'error') {
-      const message = view.message ?? view.errors?.[0];
-      if (message && !this.hiddenErrors.has(message)) this.body.append(this.errorLine(message));
-      return;
-    }
-    const loading = view.state === 'loading' || view.state === 'searching' || view.state === 'scoring';
-    const card = el('div', 'eval-summary');
-    card.append(this.progressSlot(view));
-
-    const header = el('div', 'eval-columns');
-    header.setAttribute('aria-hidden', 'true');
-    const scoreCol = el('span', 'eval-col eval-col-score');
-    const scoreWrap = el('span', 'eval-score-wrap');
-    scoreWrap.append(el('span', 'eval-col-label', 'Score'));
-    scoreWrap.append(el('span', 'eval-source-slot'));
-    scoreCol.append(scoreWrap);
-    header.append(el('span', 'eval-col eval-col-move'), scoreCol);
-    if (this.settings.chancesView !== 'off') {
-      const wdlCol = el('span', 'eval-col eval-col-wdl');
-      wdlCol.append(estimatedLabel('Peer chances', PEER_CHANCES_ESTIMATE_TIP));
-      header.append(wdlCol);
-    }
-    card.append(header);
-
-    const row = el('div', 'eval-line');
-    const primary = el('div', 'eval-primary');
-    primary.append(el('span', 'eval-move', 'Position'));
-    const scoreWrapCell = el('span', 'eval-score-wrap');
-    if (loading) {
-      scoreWrapCell.append(el('span', 'eval-skeleton eval-skeleton-score'), el('span', 'eval-source-slot'));
-    } else if (view.score) {
-      scoreWrapCell.append(el('span', 'eval-score', formatScore(view.score, sideToMoveOfFen(view.fen))));
-      scoreWrapCell.append(scoreSourceSlot('engine'));
-    } else {
-      scoreWrapCell.append(el('span', 'eval-empty-inline', '—'));
-    }
-    primary.append(scoreWrapCell);
-
-    if (this.settings.chancesView !== 'off') {
-      if (loading) {
-        primary.append(placeholderWdl());
-      } else if (view.peerChances?.wdl) {
-        const entry = { wdl: view.peerChances.wdl, source: view.peerChances.source, games: view.peerChances.games ?? null };
-        const column = { moves: [entry] };
-        const dbName = view.peerChances.source === 'masters' ? 'Masters' : 'Lichess';
-        primary.append(this.buildWdl(view.fen, column, entry, dbName));
-      } else {
-        const emptyWrap = el('div', 'eval-wdl-wrap');
-        emptyWrap.append(el('div', 'eval-empty-inline', '—'));
-        primary.append(emptyWrap);
-      }
-    }
-    row.append(primary);
-    card.append(row);
-
-    // Keep placeholders only in the table (the score/peer-chances row above);
-    // the opening name and peer stats appear once the data is available.
-    // The starting position shows no summary lines.
-    // The three line slots are always rendered, so the card keeps its height
-    // while data arrives and the move list below does not move.
-    const isInitial = view.fen.split(' ').slice(0, 4).join(' ') === INITIAL_POSITION;
-    const showLines = !loading && !isInitial;
-    const openingText =
-      showLines && view.opening?.name
-        ? `${view.opening.name}${view.opening.eco ? ` (${view.opening.eco})` : ''}`
-        : '';
-    const pawnText = showLines && view.pawnStructure ? view.pawnStructure : '';
-
-    let peerText = '';
-    if (showLines && view.peerStats?.games) {
-      const games = view.peerStats.games;
-      const gamesText = formatGameCount(games, { suffix: '' });
-      const ratingText = view.peerStats.averageRating
-        ? `, average rating ${Math.round(view.peerStats.averageRating)}`
-        : '';
-      peerText = `${gamesText} peer ${games === 1 ? 'game' : 'games'}${ratingText}`;
-    }
-
-    // Empty lines are skipped so no gap appears between filled ones; the
-    // block's min-height keeps the reserved height at the bottom instead.
-    const lines = el('div', 'eval-summary-lines');
-    for (const text of [openingText, pawnText, peerText]) {
-      if (!text) continue;
-      const line = el('p', 'eval-summary-line', text);
-      // Long lines are cut to one row, so the full text is shown on hover.
-      line.title = text;
-      lines.append(line);
-    }
-    card.append(lines);
-
-    for (const message of view.errors ?? []) {
-      if (message && !this.hiddenErrors.has(message)) card.append(this.errorLine(message));
-    }
-    this.body.append(card);
+    this.summary.render();
   }
-
   // Reports the lines to draw as board arrows. Lines are withheld while they
   // belong to a previous position (see staleLines in run()).
   notifyLines() {
