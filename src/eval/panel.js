@@ -1,6 +1,6 @@
 import { StockfishEngine } from './stockfish.js';
 import { pawnStructureName } from './pawn-structure.js';
-import { loadMaia, maiaModelUrl, scoreMoves, predictPositionWdl } from './maia.js';
+import { loadMaia, MAIA_MODEL_URL, scoreMoves, predictPositionWdl } from './maia.js';
 import { DSC_MODEL_URL, loadDsc, predictDsc } from './dsc.js';
 import {
   fetchMastersDatabase,
@@ -402,7 +402,6 @@ export class EvalPanel {
     this.lichessUnlinkLink = doc.getElementById('lichess-unlink-link');
     this.lichessLinkForm = doc.getElementById('lichess-link-form');
     this.lichessLinkBtn = doc.getElementById('lichess-link-btn');
-    this.lichessLinkForm = doc.getElementById('lichess-link-form');
     this.section = doc.getElementById('eval-section');
     this.body = doc.getElementById('eval-body');
 
@@ -1453,7 +1452,7 @@ export class EvalPanel {
           return 0;
         }
       };
-      const maiaTotal = needMaia ? await contentLength(maiaModelUrl()) : 0;
+      const maiaTotal = needMaia ? await contentLength(MAIA_MODEL_URL) : 0;
       const dscTotal = needDscProb ? await contentLength(DSC_MODEL_URL) : 0;
       const combinedTotal = maiaTotal + dscTotal;
       let maiaLoaded = 0;
@@ -1468,7 +1467,7 @@ export class EvalPanel {
           return false;
         }
       };
-      const maiaCached = needMaia ? await isCached(maiaModelUrl(), 'maia3-js') : true;
+      const maiaCached = needMaia ? await isCached(MAIA_MODEL_URL, 'maia3-js') : true;
       const dscCached = needDscProb ? await isCached(DSC_MODEL_URL, '64-quarks-models') : true;
       const showDownloadProgress = !(maiaCached && dscCached);
 

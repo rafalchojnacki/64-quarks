@@ -427,15 +427,6 @@ function isValidFen(fen) {
   return true;
 }
 
-function isCheck(fen) {
-  const field = fen.trim().split(/\s+/)[3] || '';
-  return /[kK]/.test(field);
-}
-
-function makeGame(fen) {
-  return positionFromFen(fen);
-}
-
 function legalDests() {
   const dests = new Map();
   if (!game || isGameOverPosition(game)) return dests;
@@ -638,7 +629,7 @@ function refresh() {
     fen: currentFen,
     orientation: ori,
     turnColor: turn,
-    check: game ? positionInCheck(game) : isCheck(currentFen),
+    check: game ? positionInCheck(game) : false,
     lastMove: showLastMove && entry && entry.from ? [entry.from, entry.to] : undefined,
     movable: {
       free: false,
@@ -1073,7 +1064,7 @@ function goto(id) {
   if (!entry) return;
   currentNodeId = id;
   currentFen = entry.fen;
-  game = makeGame(currentFen);
+  game = positionFromFen(currentFen);
   refresh();
 }
 
@@ -1145,7 +1136,7 @@ function commitMove(move, moveNumber, color) {
 // reused; the last move of the line becomes the current one.
 function playUciLine(ucis) {
   for (const uci of ucis) {
-    game = makeGame(currentFen);
+    game = positionFromFen(currentFen);
     const move = game ? playUci(game, uci) : null;
     if (!move) break;
     commitMove(move, move.moveNumber, move.color);
@@ -1412,7 +1403,7 @@ function performDelete(entry) {
   if (activeWasDeleted) {
     currentNodeId = parent.id;
     currentFen = parent.fen;
-    game = makeGame(currentFen);
+    game = positionFromFen(currentFen);
   }
   refresh();
 }
@@ -1462,7 +1453,7 @@ function clearAnnotations() {
 // Clears the board and all moves, returning to the starting position.
 function resetGame() {
   currentFen = START_FEN;
-  game = makeGame(START_FEN);
+  game = positionFromFen(START_FEN);
   moveTree = createRoot(START_FEN);
   currentNodeId = moveTree.id;
   lastScrolledNodeId = null;
@@ -1681,7 +1672,7 @@ function completePromotion(piece) {
 function importFen(fen) {
   const trimmed = fen.trim();
   if (!isValidFen(trimmed)) return false;
-  const parsed = makeGame(trimmed);
+  const parsed = positionFromFen(trimmed);
   if (!parsed) return false;
   const color = trimmed.split(/\s+/)[1];
   currentFen = trimmed;
@@ -1819,7 +1810,6 @@ function openGamesDialog() {
 // Board editor: a modal Chessground board where the user places pieces, then
 // analyzes the result as a new analysis (replacing the current one, like Import).
 const BOARD_EDITOR_PIECE_TYPES = ['k', 'q', 'r', 'b', 'n', 'p'];
-const BOARD_EDITOR_PIECE_NAMES = { k: 'king', q: 'queen', r: 'rook', b: 'bishop', n: 'knight', p: 'pawn' };
 const BOARD_EDITOR_ROLES = { k: 'king', q: 'queen', r: 'rook', b: 'bishop', n: 'knight', p: 'pawn' };
 const BOARD_EDITOR_EMPTY_FEN = '8/8/8/8/8/8/8/8 w - - 0 1';
 // Where each castling right's king and rook must stand for the right to be usable.
@@ -1961,7 +1951,7 @@ function buildBoardEditorPalette() {
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.dataset.tool = `${color}${type}`;
-      const label = `${color === 'w' ? 'White' : 'Black'} ${BOARD_EDITOR_PIECE_NAMES[type]}`;
+      const label = `${color === 'w' ? 'White' : 'Black'} ${BOARD_EDITOR_ROLES[type]}`;
       btn.title = label;
       btn.setAttribute('aria-label', label);
       btn.setAttribute('aria-pressed', 'false');
@@ -3227,7 +3217,7 @@ function loadState() {
 
   resetMoveSelection();
   currentFen = currentNode().fen;
-  game = makeGame(currentFen);
+  game = positionFromFen(currentFen);
   if (!game) return false;
   flipped = Boolean(saved.flipped);
   return true;
@@ -3235,7 +3225,7 @@ function loadState() {
 
 if (!loadState()) {
   currentFen = START_FEN;
-  game = makeGame(START_FEN);
+  game = positionFromFen(START_FEN);
   moveTree = createRoot(START_FEN);
   currentNodeId = moveTree.id;
   nextNodeId = 1;

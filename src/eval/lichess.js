@@ -280,8 +280,6 @@ export function fetchTablebase(input) {
   });
 }
 
-export const fetchTablebaseDatabase = fetchTablebase;
-
 export function isTablebaseAvailable(data) {
   return Boolean(data && Array.isArray(data.moves) && data.category && data.category !== 'unknown');
 }
