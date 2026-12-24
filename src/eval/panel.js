@@ -1,7 +1,7 @@
 import { StockfishEngine } from './stockfish.js';
 import { pawnStructureName } from './pawn-structure.js';
 import { loadMaia, MAIA_MODEL_URL, scoreMoves, predictPositionWdl } from './maia.js';
-import { DSC_MODEL_URL, loadDsc, predictDsc } from './dsc.js';
+import { DSC_MASTERS_QUERY, DSC_MODEL_URL, loadDsc, predictDsc } from './dsc.js';
 import {
   fetchMastersDatabase,
   fetchPeerDatabase,
@@ -9,10 +9,13 @@ import {
   fetchLichessAccount,
   fetchLichessRatings,
   gameSpeed,
+  SPEEDS,
+  ALL_SPEEDS,
 } from './lichess.js';
 import { el, positionPopover, segmentedGroup } from '../ui.js';
 import { setSplitEnabled } from '../sidebar-split.js';
 import {
+  formatGameCount,
   formatPercent,
   formatScore,
   scoreToCp,
@@ -633,7 +636,7 @@ export class EvalPanel {
   }
 
   setExplorerLichessSpeed(value, { run = true } = {}) {
-    const allowed = new Set(['all', 'ultraBullet', 'bullet', 'blitz', 'rapid', 'classical', 'correspondence']);
+    const allowed = new Set(['all', ...SPEEDS.map(({ value }) => value)]);
     const next = allowed.has(value) ? value : 'all';
     if (next === this.explorerLichessSpeed) return;
     this.explorerLichessSpeed = next;
@@ -901,7 +904,7 @@ export class EvalPanel {
       const years = this.explorerYears();
       const db = this.explorerSource === 'masters'
         ? await fetchMastersDatabase({ fen: this.fen, years, token })
-        : await fetchPeerDatabase({ fen: this.fen, rating: this.effectivePeerRating(), speed: this.explorerLichessSpeed === 'all' ? 'ultraBullet,bullet,blitz,rapid,classical,correspondence' : this.explorerLichessSpeed, years, token });
+        : await fetchPeerDatabase({ fen: this.fen, rating: this.effectivePeerRating(), speed: this.explorerLichessSpeed === 'all' ? ALL_SPEEDS : this.explorerLichessSpeed, years, token });
       if (runId !== this.runId) return;
       const moves = [...(db.moves?.entries?.() ?? [])]
         .map(([uci, counts]) => ({ uci, counts, games: gamesOf(counts) }))
@@ -1105,15 +1108,7 @@ export class EvalPanel {
     this.explorerSourceGroup.setValue(this.explorerSource);
     const srcWrap = el('div', 'eval-explorer-source');
     const mastersView = this.explorerSource === 'masters';
-    const tempoOptions = [
-      { value: 'all', label: 'Any tempo' },
-      { value: 'ultraBullet', label: 'UltraBullet' },
-      { value: 'bullet', label: 'Bullet' },
-      { value: 'blitz', label: 'Blitz' },
-      { value: 'rapid', label: 'Rapid' },
-      { value: 'classical', label: 'Classical' },
-      { value: 'correspondence', label: 'Correspondence' },
-    ];
+    const tempoOptions = [{ value: 'all', label: 'Any tempo' }, ...SPEEDS];
     const speedLabel = (value) => tempoOptions.find((option) => option.value === value)?.label ?? 'Any tempo';
     const tempo = this.buildExplorerDropdown({
       key: 'tempo',
@@ -1294,12 +1289,7 @@ export class EvalPanel {
       const circlesWrap = this.buildCircles({ topProbability: topShare }, { probability: prob, games: entry.games }, true, dbName);
       const circlesPair = el('div', 'eval-circles-pair');
       const games = entry.games;
-      const gamesText =
-        games > 999999
-          ? `${Math.round(games / 1000000)}M games`
-          : games > 999
-            ? `${Math.round(games / 1000)}k games`
-            : `${games} ${games === 1 ? 'game' : 'games'}`;
+      const gamesText = formatGameCount(games);
       circlesPair.append(circlesWrap, el('span', 'eval-games-count', gamesText));
 
       const scoreWrap = el('span', 'eval-score-wrap');
@@ -1562,7 +1552,7 @@ export class EvalPanel {
       }
       if (needDscProb && !dscError) {
         try {
-          dsc = await predictDsc({ fen, ratings: [2578], timeControl: 'classical', ratingSystem: 'fide', venue: 'otb' });
+          dsc = await predictDsc({ fen, ...DSC_MASTERS_QUERY });
         } catch (error) {
           dscError = error;
         }
@@ -1678,9 +1668,7 @@ export class EvalPanel {
           const peerDb = await fetchPeerDatabase({
             fen,
             rating: this.effectivePeerRating(),
-            speed: this.explorerLichessSpeed === 'all'
-              ? 'ultraBullet,bullet,blitz,rapid,classical,correspondence'
-              : this.explorerLichessSpeed,
+            speed: this.explorerLichessSpeed === 'all' ? ALL_SPEEDS : this.explorerLichessSpeed,
             token,
           });
           if (runId !== this.runId) return;
@@ -1908,12 +1896,7 @@ export class EvalPanel {
     let peerText = '';
     if (showLines && view.peerStats?.games) {
       const games = view.peerStats.games;
-      const gamesText =
-        games > 999999
-          ? `${Math.round(games / 1000000)}M`
-          : games > 999
-            ? `${Math.round(games / 1000)}k`
-            : `${games}`;
+      const gamesText = formatGameCount(games, { suffix: '' });
       const ratingText = view.peerStats.averageRating
         ? `, average rating ${Math.round(view.peerStats.averageRating)}`
         : '';

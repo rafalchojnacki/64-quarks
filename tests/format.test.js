@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatPercent, formatScore, parseInfoLine } from '../src/eval/format.js';
+import { formatGameCount, formatPercent, formatScore, parseInfoLine } from '../src/eval/format.js';
 import { applyUci, materialSummary, uciToSan } from '../src/rules.js';
 
 const START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
@@ -102,5 +102,22 @@ describe('materialSummary', () => {
     expect(materialSummary('4k3/8/8/8/8/8/8/R3K3 w - - 0 1')).toBe(
       'Material: White +5.00 (K1 Q0 R1 B0 N0 P0 vs K1 Q0 R0 B0 N0 P0)',
     );
+  });
+});
+
+describe('formatGameCount', () => {
+  it('uses the games word by default, singular for one', () => {
+    expect(formatGameCount(0)).toBe('0 games');
+    expect(formatGameCount(1)).toBe('1 game');
+    expect(formatGameCount(999)).toBe('999 games');
+    expect(formatGameCount(1500)).toBe('2k games');
+    expect(formatGameCount(2500000)).toBe('3M games');
+  });
+
+  it('gives the bare number with an empty suffix', () => {
+    expect(formatGameCount(1, { suffix: '' })).toBe('1');
+    expect(formatGameCount(999, { suffix: '' })).toBe('999');
+    expect(formatGameCount(1234, { suffix: '' })).toBe('1k');
+    expect(formatGameCount(1000000, { suffix: '' })).toBe('1M');
   });
 });

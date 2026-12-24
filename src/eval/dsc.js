@@ -7,6 +7,15 @@ import { legalMoves, positionFromFen, sideToMove } from '../rules.js';
 
 export const DSC_MODEL_URL = 'https://pub-30bb575c84bc40baa6d228c2660de2ad.r2.dev/dsc-23m-fen.onnx';
 
+// Query for the Masters column: a 2578 FIDE-rated OTB classical game. Frozen so
+// the shared ratings array cannot be changed by a caller.
+export const DSC_MASTERS_QUERY = Object.freeze({
+  ratings: Object.freeze([2578]),
+  timeControl: 'classical',
+  ratingSystem: 'fide',
+  venue: 'otb',
+});
+
 const TIME_CONTROL_CODES = { bullet: 1, blitz: 2, rapid: 3, classical: 4, correspondence: 5 };
 const RATING_SYSTEM_CODES = { fide: 1, lichess: 2, other: 3 };
 const VENUE_CODES = { otb: 1, online: 2 };
@@ -194,7 +203,13 @@ export async function loadDsc(onStatus) {
   return sessionPromise;
 }
 
-export async function predictDsc({ fen, ratings = [2578], timeControl = 'classical', ratingSystem = 'fide', venue = 'otb' }) {
+export async function predictDsc({
+  fen,
+  ratings = DSC_MASTERS_QUERY.ratings,
+  timeControl = DSC_MASTERS_QUERY.timeControl,
+  ratingSystem = DSC_MASTERS_QUERY.ratingSystem,
+  venue = DSC_MASTERS_QUERY.venue,
+}) {
   const session = await loadDsc();
   const ort = await import('onnxruntime-web');
   const { legal, indexToUci, whiteToMove } = legalData(fen);

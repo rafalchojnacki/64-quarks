@@ -111,3 +111,13 @@ export function wdlFromWhite(moverWdl, moverColor) {
 export function formatPercent(value) {
   return `${Math.round(value * 100)}%`;
 }
+
+// Game count abbreviated above 999 ("1234" -> "1k", "2500000" -> "3M"). With the
+// default suffix ' games' the word follows ("1k games", and "1 game" for one);
+// suffix '' gives the bare number.
+export function formatGameCount(n, { suffix = ' games' } = {}) {
+  const word = suffix && n === 1 ? ' game' : suffix;
+  if (n > 999999) return `${Math.round(n / 1000000)}M${word}`;
+  if (n > 999) return `${Math.round(n / 1000)}k${word}`;
+  return `${n}${word}`;
+}

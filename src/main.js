@@ -24,6 +24,7 @@ import '@fontsource/geist-sans/500.css';
 import '@fontsource/geist-sans/600.css';
 import '@fontsource/geist-sans/700.css';
 import { evalPanel } from './eval/panel.js';
+import { materialOf, valueOfCounts } from './material.js';
 import { initSidebarSplit } from './sidebar-split.js';
 import { initMovesSettings, loadMoveLayout } from './move-layout.js';
 
@@ -517,7 +518,6 @@ function observeArrows() {
 }
 observeArrows();
 
-const PIECE_VALUES = { p: 1, n: 3, b: 3, r: 5, q: 9 };
 const CAPTURE_ORDER = ['q', 'r', 'b', 'n', 'p'];
 const playerStrips = {
   top: { el: document.getElementById('strip-top') },
@@ -530,21 +530,15 @@ const mainEl = document.querySelector('main');
 // captures on any path are reflected without special cases. Keys are colours.
 function surplusOf(fen) {
   const pos = positionFromFen(fen);
-  const totals = { w: {}, b: {} };
-  for (const { color, type } of pos ? piecesOf(pos) : []) {
-    totals[color][type] = (totals[color][type] || 0) + 1;
-  }
+  const { counts } = materialOf(pos ? piecesOf(pos) : []);
   const surplus = { w: {}, b: {} };
   for (const type of CAPTURE_ORDER) {
-    const diff = (totals.w[type] || 0) - (totals.b[type] || 0);
+    const diff = counts.w[type] - counts.b[type];
     if (diff > 0) surplus.w[type] = diff;
     else if (diff < 0) surplus.b[type] = -diff;
   }
   return surplus;
 }
-
-const materialOf = (counts) =>
-  Object.entries(counts).reduce((sum, [type, count]) => sum + PIECE_VALUES[type] * count, 0);
 
 // Remaining time of `side`: the clock recorded after its most recent move on the path.
 function clockOnPath(node, side) {
@@ -565,7 +559,7 @@ function renderPlayerStrip(strip, side, node, surplus, turn) {
       items.push(icon);
     }
   }
-  const diff = materialOf(surplus[side]) - materialOf(surplus[opponent]);
+  const diff = valueOfCounts(surplus[side]) - valueOfCounts(surplus[opponent]);
   if (diff > 0) {
     const badge = document.createElement('span');
     badge.className = 'strip-diff';

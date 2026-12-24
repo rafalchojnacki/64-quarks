@@ -9,6 +9,19 @@ const MASTERS_URL = 'https://explorer.lichess.org/masters';
 // A database is used for a position only when it has at least this many games there.
 export const MIN_DB_GAMES = 100;
 
+// Lichess speeds offered in the UI, in display order, with their labels.
+export const SPEEDS = [
+  { value: 'ultraBullet', label: 'UltraBullet' },
+  { value: 'bullet', label: 'Bullet' },
+  { value: 'blitz', label: 'Blitz' },
+  { value: 'rapid', label: 'Rapid' },
+  { value: 'classical', label: 'Classical' },
+  { value: 'correspondence', label: 'Correspondence' },
+];
+
+// Every speed as the comma-separated list the explorer API takes.
+export const ALL_SPEEDS = SPEEDS.map(({ value }) => value).join(',');
+
 // Rating groups the Lichess database accepts. Each group runs from its value up
 // to the next one.
 const RATING_GROUPS = [0, 1000, 1200, 1400, 1600, 1800, 2000, 2200, 2500];
@@ -213,7 +226,7 @@ export function fetchLichessRatings(token) {
     const data = await response.json();
     const perfs = data?.perfs || {};
     const get = (key) => (perfs[key] && typeof perfs[key].rating === 'number' ? perfs[key].rating : null);
-    return { ultraBullet: get('ultraBullet'), bullet: get('bullet'), blitz: get('blitz'), rapid: get('rapid'), classical: get('classical'), correspondence: get('correspondence') };
+    return Object.fromEntries(SPEEDS.map(({ value }) => [value, get(value)]));
   });
 }
 

@@ -6,6 +6,7 @@ import { Chess, castlingSide } from 'chessops/chess';
 import { parseFen, makeFen } from 'chessops/fen';
 import { makeSan, parseSan } from 'chessops/san';
 import { makeSquare, parseSquare } from 'chessops/util';
+import { materialOf } from './material.js';
 
 const PROMOTION_ROLES = { q: 'queen', r: 'rook', b: 'bishop', n: 'knight' };
 const PROMOTION_LETTERS = { queen: 'q', rook: 'r', bishop: 'b', knight: 'n' };
@@ -188,27 +189,12 @@ export function uciLineParts(fen, uciMoves, maxPlies = 10) {
   return parts;
 }
 
-// Standard material values, used for the material line of the summary.
-const MATERIAL_VALUES = { p: 1, n: 3, b: 3, r: 5, q: 9 };
-
 // One-line material summary of a FEN, e.g. "Material: White +5.00 (...)".
 export function materialSummary(fen) {
   const pos = positionFromFen(fen);
-  const counts = {
-    w: { K: 0, Q: 0, R: 0, B: 0, N: 0, P: 0 },
-    b: { K: 0, Q: 0, R: 0, B: 0, N: 0, P: 0 },
-  };
-  let white = 0;
-  let black = 0;
-  for (const piece of pos ? piecesOf(pos) : []) {
-    const value = MATERIAL_VALUES[piece.type] ?? 0;
-    counts[piece.color][piece.type.toUpperCase()] += 1;
-    if (piece.color === 'w') white += value;
-    else black += value;
-  }
-  const balance = white - black;
+  const { counts, balance } = materialOf(pos ? piecesOf(pos) : []);
   const countText = (color) =>
-    `K${counts[color].K} Q${counts[color].Q} R${counts[color].R} B${counts[color].B} N${counts[color].N} P${counts[color].P}`;
+    ['k', 'q', 'r', 'b', 'n', 'p'].map((type) => `${type.toUpperCase()}${counts[color][type]}`).join(' ');
   if (balance === 0) return `Material: equal (${countText('w')} vs ${countText('b')})`;
   const side = balance > 0 ? 'White' : 'Black';
   return `Material: ${side} +${Math.abs(balance).toFixed(2)} (${countText('w')} vs ${countText('b')})`;
