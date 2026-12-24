@@ -19,6 +19,7 @@
     "onnxruntime-web": "^1.31.1"
   },
   "devDependencies": {
+    "jsdom": "^31.3.0",
     "vite": "^8.3.0",
     "vitest": "^5.1.2"
   }

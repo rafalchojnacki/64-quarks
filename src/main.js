@@ -31,6 +31,7 @@ import '@fontsource/geist-sans/500.css';
 import '@fontsource/geist-sans/600.css';
 import '@fontsource/geist-sans/700.css';
 import { evalPanel } from './eval/panel.js';
+import { createDialog, createDropdown } from './ui.js';
 import {
   buildPgn,
   formatClockDisplay,
@@ -1126,9 +1127,16 @@ function makeMainLine(entry) {
   refresh();
 }
 
+const confirmModal = createDialog({
+  root: deleteDialog,
+  initialFocus: () => deleteConfirm,
+  onClose: () => {
+    pendingConfirm = null;
+  },
+});
+
 function closeDeleteDialog() {
-  pendingConfirm = null;
-  deleteDialog.hidden = true;
+  confirmModal.close();
 }
 
 // Shows the shared confirm dialog; onConfirm runs only if the user confirms.
@@ -1137,8 +1145,7 @@ function openConfirmDialog({ title, message, label, onConfirm }) {
   deleteDialogTitle.textContent = title;
   deleteDialogMessage.textContent = message;
   deleteConfirm.textContent = label;
-  deleteDialog.hidden = false;
-  deleteConfirm.focus();
+  confirmModal.open();
 }
 
 function performDelete(entry) {
@@ -1431,10 +1438,25 @@ function importPgn(pgn, playerColor = null) {
   }
 }
 
+const importModal = createDialog({
+  root: importDialog,
+  initialFocus: () => importInput,
+  onOpen: () => importBtn.setAttribute('aria-expanded', 'true'),
+  onClose: () => {
+    importError.hidden = true;
+    importBtn.setAttribute('aria-expanded', 'false');
+  },
+});
+
+const gamesModal = createDialog({
+  root: gamesDialog,
+  initialFocus: () => gamesClose,
+  onOpen: () => gamesBtn.setAttribute('aria-expanded', 'true'),
+  onClose: () => gamesBtn.setAttribute('aria-expanded', 'false'),
+});
+
 function closeImportDialog() {
-  importDialog.hidden = true;
-  importError.hidden = true;
-  importBtn.setAttribute('aria-expanded', 'false');
+  importModal.close();
 }
 
 function openImportDialog() {
@@ -1442,23 +1464,18 @@ function openImportDialog() {
   importError.hidden = true;
   const willOverride = tree.root.children.length > 0 || currentFen !== START_FEN;
   importWarning.hidden = !willOverride;
-  importDialog.hidden = false;
-  importBtn.setAttribute('aria-expanded', 'true');
-  importInput.focus();
+  importModal.open();
 }
 
 function closeGamesDialog() {
-  gamesDialog.hidden = true;
-  gamesBtn.setAttribute('aria-expanded', 'false');
+  gamesModal.close();
 }
 
 function openGamesDialog() {
   const willOverride = tree.root.children.length > 0 || currentFen !== START_FEN;
   gamesWarning.hidden = !willOverride;
-  gamesDialog.hidden = false;
-  gamesBtn.setAttribute('aria-expanded', 'true');
+  gamesModal.open();
   loadLichessGames();
-  gamesClose.focus();
 }
 
 // Board editor: a modal Chessground board where the user places pieces, then
@@ -1581,9 +1598,14 @@ function setBoardEditorEp(value) {
   }
 }
 
+const boardEditorEpDropdown = createDropdown({
+  button: boardEditorEpBtn,
+  menu: boardEditorEpList,
+  container: boardEditorEpBtn.parentElement,
+});
+
 function closeBoardEditorEp() {
-  boardEditorEpList.hidden = true;
-  boardEditorEpBtn.setAttribute('aria-expanded', 'false');
+  boardEditorEpDropdown.close();
 }
 
 function setBoardEditorTool(tool) {
@@ -1656,6 +1678,11 @@ function setBoardEditorPosition(fen) {
   syncBoardEditor();
 }
 
+const boardEditorModal = createDialog({
+  root: boardEditorDialog,
+  initialFocus: () => boardEditorClose,
+});
+
 function openBoardEditor() {
   if (!boardEditorGround) createBoardEditorGround();
   closeBoardEditorEp();
@@ -1664,12 +1691,11 @@ function openBoardEditor() {
   setBoardEditorTool(null);
   const willOverride = tree.root.children.length > 0 || currentFen !== START_FEN;
   boardEditorWarning.hidden = !willOverride;
-  boardEditorDialog.hidden = false;
-  boardEditorClose.focus();
+  boardEditorModal.open();
 }
 
 function closeBoardEditor() {
-  boardEditorDialog.hidden = true;
+  boardEditorModal.close();
 }
 
 function analyzeBoardEditorPosition() {
@@ -1906,12 +1932,6 @@ boardEditorFenInput.addEventListener('input', () => {
   setBoardEditorPosition(fen);
 });
 boardEditorFenInput.addEventListener('blur', syncBoardEditor);
-boardEditorEpBtn.addEventListener('click', (event) => {
-  event.stopPropagation();
-  const open = boardEditorEpList.hidden;
-  boardEditorEpList.hidden = !open;
-  boardEditorEpBtn.setAttribute('aria-expanded', String(open));
-});
 boardEditorEpItems.forEach((item) => {
   item.addEventListener('click', () => {
     closeBoardEditorEp();
@@ -1919,16 +1939,14 @@ boardEditorEpItems.forEach((item) => {
     syncBoardEditor();
   });
 });
-document.addEventListener('click', (event) => {
-  if (!boardEditorEpList.hidden && !boardEditorEpBtn.parentElement.contains(event.target)) closeBoardEditorEp();
-});
 boardEditorStartBtn.addEventListener('click', () => setBoardEditorPosition(START_FEN));
 boardEditorClearBtn.addEventListener('click', () => setBoardEditorPosition(BOARD_EDITOR_EMPTY_FEN));
 boardEditorAnalyzeBtn.addEventListener('click', analyzeBoardEditorPosition);
 
+const moreDropdown = createDropdown({ button: moreBtn, menu: moreMenu });
+
 function closeMoreMenu() {
-  moreMenu.hidden = true;
-  moreBtn.setAttribute('aria-expanded', 'false');
+  moreDropdown.close();
 }
 
 function flipBoard() {
@@ -1938,17 +1956,6 @@ function flipBoard() {
 
 flipBtn.addEventListener('click', flipBoard);
 
-moreBtn.addEventListener('click', () => {
-  const open = moreMenu.hidden;
-  moreMenu.hidden = !open;
-  moreBtn.setAttribute('aria-expanded', String(open));
-});
-
-document.addEventListener('click', (event) => {
-  if (!moreMenu.hidden && !moreBtn.contains(event.target) && !moreMenu.contains(event.target)) {
-    closeMoreMenu();
-  }
-});
 
 // Clearing discards every move, so it always asks first. The menu item is disabled
 // when there are no moves, so the confirm dialog is only reachable with moves present.
@@ -2009,40 +2016,12 @@ function applyPositionGlyphShortcut(index) {
 }
 
 document.addEventListener('keydown', (event) => {
-  if (event.key === 'Escape' && !boardEditorDialog.hidden) {
-    closeBoardEditor();
-    return;
-  }
-  if (event.key === 'Escape' && !importDialog.hidden) {
-    closeImportDialog();
-    return;
-  }
-  if (event.key === 'Escape' && !gamesDialog.hidden) {
-    closeGamesDialog();
-    return;
-  }
-  if (event.key === 'Escape' && shareDialog && !shareDialog.hidden) {
-    closeShareDialog();
-    return;
-  }
-  if (event.key === 'Escape' && !deleteDialog.hidden) {
-    closeDeleteDialog();
-    return;
-  }
   if (event.key === 'Escape' && moveContextMenu && !moveContextMenu.hidden) {
     closeMoveContextMenu();
     return;
   }
   if (event.key === 'Escape' && pendingPromotion) {
     cancelPromotion();
-    return;
-  }
-  if (event.key === 'Escape' && settingsMenu && !settingsMenu.hidden) {
-    closeSettings();
-    return;
-  }
-  if (event.key === 'Escape' && moreMenu && !moreMenu.hidden) {
-    closeMoreMenu();
     return;
   }
   if (isEditableTarget(event.target)) return;
@@ -2256,19 +2235,24 @@ function updateShareDialog() {
   if (sharePgnInput) sharePgnInput.value = buildPgn(tree, sharePgnOptions());
 }
 
+const shareModal = shareDialog
+  ? createDialog({
+    root: shareDialog,
+    onOpen: () => shareBtn?.setAttribute('aria-expanded', 'true'),
+    onClose: () => shareBtn?.setAttribute('aria-expanded', 'false'),
+  })
+  : null;
+
 function openShareDialog() {
-  if (!shareDialog) return;
+  if (!shareModal) return;
   if (sharePgnVariations) sharePgnVariations.checked = true;
   if (sharePgnAnnotations) sharePgnAnnotations.checked = true;
   updateShareDialog();
-  shareDialog.hidden = false;
-  shareBtn?.setAttribute('aria-expanded', 'true');
+  shareModal.open();
 }
 
 function closeShareDialog() {
-  if (!shareDialog) return;
-  shareDialog.hidden = true;
-  shareBtn?.setAttribute('aria-expanded', 'false');
+  shareModal?.close();
 }
 
 function downloadText(filename, content, type) {
@@ -2511,23 +2495,22 @@ pieceButtons.forEach((btn) => {
   btn.addEventListener('click', () => applyPieces(btn.dataset.pieceValue));
 });
 
-function closeSettings() {
-  settingsMenu.hidden = true;
-  settingsToggle.setAttribute('aria-expanded', 'false');
-  settingsToggle.setAttribute('aria-pressed', 'false');
-  settingsToggle.title = 'Settings';
-}
-
-settingsToggle.addEventListener('click', () => {
-  if (settingsMenu.hidden) {
-    settingsMenu.hidden = false;
-    settingsToggle.setAttribute('aria-expanded', 'true');
+const settingsDropdown = createDropdown({
+  button: settingsToggle,
+  menu: settingsMenu,
+  onOpen: () => {
     settingsToggle.setAttribute('aria-pressed', 'true');
     settingsToggle.title = 'Hide settings';
-  } else {
-    closeSettings();
-  }
+  },
+  onClose: () => {
+    settingsToggle.setAttribute('aria-pressed', 'false');
+    settingsToggle.title = 'Settings';
+  },
 });
+
+function closeSettings() {
+  settingsDropdown.close();
+}
 
 // Collapsible, accordion-style groups inside the settings menu.
 // No group is expanded by default; expanding one collapses the others.
@@ -2682,13 +2665,6 @@ document.addEventListener('click', (event) => {
   // The Annotate button opens the menu from its own click handler, which runs before this listener.
   if (!moveContextMenu.hidden && !moveContextMenu.contains(event.target) && !annotateBtn?.contains(event.target)) {
     closeMoveContextMenu();
-  }
-  if (
-    !settingsMenu.hidden &&
-    !settingsToggle.contains(event.target) &&
-    !settingsMenu.contains(event.target)
-  ) {
-    closeSettings();
   }
 });
 

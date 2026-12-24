@@ -13,7 +13,7 @@ import {
   SPEEDS,
   ALL_SPEEDS,
 } from './lichess.js';
-import { el, positionPopover, segmentedGroup } from '../ui.js';
+import { createDropdown, el, positionPopover, segmentedGroup } from '../ui.js';
 import { setSplitEnabled } from '../sidebar-split.js';
 import {
   formatGameCount,
@@ -548,9 +548,13 @@ export class EvalPanel {
       });
     }
 
-    this.ratingBtn.addEventListener('click', () => {
-      if (this.ratingList.hidden) this.openRatingList();
-      else this.closeRatingList();
+    this.ratingDropdown = createDropdown({
+      button: this.ratingBtn,
+      menu: this.ratingList,
+      container: this.ratingBtn.parentElement,
+      onOpen: () => {
+        this.ratingItems.find((item) => item.dataset.value === String(this.settings.rating))?.scrollIntoView({ block: 'nearest' });
+      },
     });
 
     document.addEventListener('click', (event) => {
@@ -562,27 +566,15 @@ export class EvalPanel {
       ) {
         this.closeSettingsMenu();
       }
-      if (!this.ratingList.hidden && !this.ratingBtn.parentElement.contains(event.target)) {
-        this.closeRatingList();
-      }
-    });
-
-    document.addEventListener('keydown', (event) => {
-      if (event.key === 'Escape' && !this.ratingList.hidden) {
-        this.closeRatingList();
-      }
     });
   }
 
   openRatingList() {
-    this.ratingList.hidden = false;
-    this.ratingBtn.setAttribute('aria-expanded', 'true');
-    this.ratingItems.find((item) => item.dataset.value === String(this.settings.rating))?.scrollIntoView({ block: 'nearest' });
+    this.ratingDropdown.open();
   }
 
   closeRatingList() {
-    this.ratingList.hidden = true;
-    this.ratingBtn.setAttribute('aria-expanded', 'false');
+    this.ratingDropdown.close();
   }
 
   toggleSettingsMenu() {
@@ -1055,10 +1047,8 @@ export class EvalPanel {
     list.setAttribute('role', 'listbox');
     list.setAttribute('aria-label', ariaLabel);
     list.hidden = true;
-    const closeList = () => {
-      list.hidden = true;
-      button.setAttribute('aria-expanded', 'false');
-    };
+    // Clicks inside wrap (including the range picker popover) are not outside clicks.
+    const dropdown = createDropdown({ button, menu: list, container: wrap, onOutsideClick, onButtonClick });
     const items = options.map((option) => {
       const item = el('li', 'eval-dd-item', option.label);
       item.setAttribute('role', 'option');
@@ -1066,7 +1056,7 @@ export class EvalPanel {
       if (option.value === selected) item.classList.add('selected');
       item.addEventListener('click', (event) => {
         event.stopPropagation();
-        closeList();
+        dropdown.close();
         if (onPick(option.value) === false) return;
         buttonLabel.textContent = option.label;
         items.forEach((entry) => entry.classList.toggle('selected', entry.dataset.value === option.value));
@@ -1075,29 +1065,10 @@ export class EvalPanel {
     });
     list.append(...items);
 
-    button.addEventListener('click', (event) => {
-      if (button.disabled) return;
-      event.stopPropagation();
-      if (onButtonClick?.()) {
-        closeList();
-        return;
-      }
-      const open = list.hidden;
-      list.hidden = !open;
-      button.setAttribute('aria-expanded', String(open));
-    });
-
-    // One outside-click listener per dropdown; the previous render's listener is removed.
-    this._explorerDropdownHandlers ??= new Map();
-    const previous = this._explorerDropdownHandlers.get(key);
-    if (previous) document.removeEventListener('click', previous);
-    const outside = (event) => {
-      if (wrap.contains(event.target)) return;
-      closeList();
-      onOutsideClick?.();
-    };
-    this._explorerDropdownHandlers.set(key, outside);
-    document.addEventListener('click', outside);
+    // One dropdown per key; the previous render's document listener is removed.
+    this._explorerDropdowns ??= new Map();
+    this._explorerDropdowns.get(key)?.destroy();
+    this._explorerDropdowns.set(key, dropdown);
 
     wrap.append(button, list);
     return { wrap, button, buttonLabel };
