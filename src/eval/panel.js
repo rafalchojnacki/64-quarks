@@ -1,5 +1,5 @@
 import { StockfishEngine } from './stockfish.js';
-import { createDropdown, el, positionPopover, segmentedGroup } from '../ui.js';
+import { el, segmentedGroup } from '../ui.js';
 import { setSplitEnabled } from '../sidebar-split.js';
 import { createEvaluationSummary } from './summary.js';
 import { createExplorer } from './explorer.js';
@@ -8,23 +8,9 @@ import { placeholderCircles } from './shared.js';
 import { attachTip, hideTip } from './tooltip.js';
 import { formatPercent, wdlFromWhite } from './format.js';
 import { boardGrid, sideToMoveOfFen } from '../rules.js';
-import {
-  LichessError,
-  validateLichessToken,
-  fetchLichessAccount,
-  fetchLichessRatings,
-  gameSpeed,
-} from './lichess.js';
-import {
-  LINE_COUNTS,
-  PLAY_RATE_VIEWS,
-  QUALITY_LEVELS,
-  CHANCES_VIEWS,
-  RATINGS,
-  loadSettings,
-  normalizeSettings,
-  saveSettings,
-} from './settings.js';
+import { gameSpeed } from './lichess.js';
+import { loadSettings, normalizeSettings, saveSettings } from './settings.js';
+import { createSettingsMenu } from './settings-menu.js';
 
 const DOTS = 5;
 
@@ -88,26 +74,6 @@ export class EvalPanel {
       ],
       (value) => this.setMode(value),
     );
-    this.settingsBtn = doc.getElementById('eval-settings-btn');
-    this.settingsMenu = doc.getElementById('eval-settings');
-    this.ratingBtn = doc.getElementById('eval-rating-btn');
-    this.ratingLabel = doc.getElementById('eval-rating-label');
-    this.ratingList = doc.getElementById('eval-rating-list');
-    this.previewInput = doc.getElementById('eval-preview');
-    this.engineArrowsInput = doc.getElementById('eval-engine-arrows');
-    this.continuationInput = doc.getElementById('eval-continuation-moves');
-    this.explorerScoresInput = doc.getElementById('explorer-scores');
-    this.tokenInput = doc.getElementById('eval-token');
-    this.tokenCheck = doc.getElementById('eval-token-check');
-    this.tokenClear = doc.getElementById('eval-token-clear');
-    this.tokenStatus = doc.getElementById('eval-token-status');
-    this.lichessName = doc.getElementById('lichess-account-name');
-    this.lichessIcon = doc.getElementById('lichess-account-icon');
-    this.lichessConnectedDisplay = doc.getElementById('lichess-connected-display');
-    this.lichessModalName = doc.getElementById('lichess-modal-name');
-    this.lichessUnlinkLink = doc.getElementById('lichess-unlink-link');
-    this.lichessLinkForm = doc.getElementById('lichess-link-form');
-    this.lichessLinkBtn = doc.getElementById('lichess-link-btn');
     this.section = doc.getElementById('eval-section');
     this.body = doc.getElementById('eval-body');
 
@@ -191,64 +157,20 @@ export class EvalPanel {
       progressSlot: (view) => this.progressSlot(view),
     });
 
-    this.buildControls(doc);
+    this.settingsUi = createSettingsMenu({
+      elements: { doc },
+      getSettings: () => this.settings,
+      updateSettings: (patch) => this.updateSettings(patch),
+    });
     this.syncControls();
     this.bind();
     this.render();
   }
 
-  // Starts the network work for the linked Lichess account (username and ratings
-  // when missing). Call once after construction.
+  // Starts the network work for the linked Lichess account (see settings-menu.js).
+  // Call once after construction.
   init() {
-    if (this.settings.token) {
-      if (!this.settings.lichessUsername) {
-        fetchLichessAccount(this.settings.token)
-          .then((username) => this.updateSettings({ lichessUsername: username }))
-          .catch((error) => this.reportAccountError(error));
-      }
-      if (!this.settings.lichessRatings) {
-        fetchLichessRatings(this.settings.token)
-          .then((ratings) => this.updateSettings({ lichessRatings: ratings }))
-          .catch((error) => this.reportAccountError(error));
-      }
-    }
-  }
-
-  buildControls(doc) {
-    this.linesGroup = segmentedGroup(
-      doc.getElementById('eval-lines'),
-      LINE_COUNTS.map((count) => ({ value: count, label: String(count) })),
-      (value) => this.updateSettings({ lines: value }),
-    );
-    this.qualityGroup = segmentedGroup(
-      doc.getElementById('eval-quality'),
-      Object.entries(QUALITY_LEVELS).map(([key, level]) => ({ value: key, label: level.label })),
-      (value) => this.updateSettings({ quality: value }),
-    );
-
-    this.playRateViewGroup = segmentedGroup(
-      doc.getElementById('eval-prob-view'),
-      PLAY_RATE_VIEWS.map((view) => ({ value: view.value, label: view.label })),
-      (value) => this.updateSettings({ playRateView: value }),
-    );
-    this.chancesViewGroup = segmentedGroup(
-      doc.getElementById('eval-chances-view'),
-      CHANCES_VIEWS.map((view) => ({ value: view.value, label: view.label })),
-      (value) => this.updateSettings({ chancesView: value }),
-    );
-    const ratingOptions = ['auto', ...RATINGS];
-    this.ratingItems = ratingOptions.map((rating) => {
-      const label = rating === 'auto' ? 'Auto' : String(rating);
-      const item = el('li', 'eval-dd-item', label);
-      item.setAttribute('role', 'option');
-      item.dataset.value = String(rating);
-      item.addEventListener('click', () => {
-        this.closeRatingList();
-        this.updateSettings({ rating });
-      });
-      this.ratingList.append(item);
-      return item;
-    });
+    this.settingsUi.init();
   }
 
   // A click fires only when mousedown and mouseup hit the same element. Rows are
@@ -268,92 +190,8 @@ export class EvalPanel {
   bind() {
     this.bindPick();
     if (this.toggle) this.toggle.addEventListener('change', () => this.setEnabled(this.toggle.checked));
-    this.previewInput.addEventListener('change', () => this.updateSettings({ preview: this.previewInput.checked }));
-    this.engineArrowsInput?.addEventListener('change', () => this.updateSettings({ showEngineArrows: this.engineArrowsInput.checked }));
-    this.continuationInput?.addEventListener('change', () => this.updateSettings({ showContinuation: this.continuationInput.checked }));
-    this.explorerScoresInput?.addEventListener('change', () => this.updateSettings({ explorerScores: this.explorerScoresInput.checked }));
-    // The token is applied only after Check validates it (see checkToken).
-    this.tokenCheck?.addEventListener('click', (event) => { event.preventDefault(); this.checkToken(); });
-    this.tokenClear?.addEventListener('click', (event) => { event.preventDefault(); this.clearToken(); });
-    this.tokenInput.addEventListener('keydown', (event) => {
-      if (event.key === 'Enter') {
-        event.preventDefault();
-        this.checkToken();
-      }
-    });
-    this.tokenInput.addEventListener('input', () => {
-      this.setTokenStatus(null);
-      this.updateTokenButtons();
-    });
-
-    if (this.lichessUnlinkLink) {
-      this.lichessUnlinkLink.addEventListener('click', (event) => { event.preventDefault(); this.clearToken(); });
-    }
-
-    if (this.lichessLinkBtn) {
-      this.lichessLinkBtn.addEventListener('click', (event) => {
-        event.preventDefault();
-        if (this.lichessLinkForm && !this.lichessLinkForm.hidden) {
-          this.toggleLichessForm(false);
-        } else if (this.settings.lichessUsername) {
-          this.clearToken();
-        } else {
-          this.toggleLichessForm(true);
-        }
-      });
-    }
-    if (this.settingsBtn) {
-      this.settingsBtn.addEventListener('click', () => this.toggleSettingsMenu());
-      window.addEventListener('resize', () => {
-        if (this.settingsMenu && !this.settingsMenu.hidden) positionPopover(this.settingsMenu, this.settingsBtn);
-      });
-    }
-
-    this.ratingDropdown = createDropdown({
-      button: this.ratingBtn,
-      menu: this.ratingList,
-      container: this.ratingBtn.parentElement,
-      onOpen: () => {
-        this.ratingItems.find((item) => item.dataset.value === String(this.settings.rating))?.scrollIntoView({ block: 'nearest' });
-      },
-    });
-
-    document.addEventListener('click', (event) => {
-      if (
-        this.settingsMenu &&
-        !this.settingsMenu.hidden &&
-        !this.settingsMenu.contains(event.target) &&
-        (!this.settingsBtn || !this.settingsBtn.contains(event.target))
-      ) {
-        this.closeSettingsMenu();
-      }
-    });
   }
 
-  openRatingList() {
-    this.ratingDropdown.open();
-  }
-
-  closeRatingList() {
-    this.ratingDropdown.close();
-  }
-
-  toggleSettingsMenu() {
-    if (!this.settingsMenu) return;
-    if (this.settingsMenu.hidden) {
-      if (this.settingsBtn) positionPopover(this.settingsMenu, this.settingsBtn);
-      this.settingsMenu.hidden = false;
-      if (this.settingsBtn) this.settingsBtn.setAttribute('aria-expanded', 'true');
-    } else {
-      this.closeSettingsMenu();
-    }
-  }
-
-  closeSettingsMenu() {
-    if (!this.settingsMenu) return;
-    this.settingsMenu.hidden = true;
-    if (this.settingsBtn) this.settingsBtn.setAttribute('aria-expanded', 'false');
-  }
 
   // Peer rating used for the Lichess peer database: the account's rating for the
   // current speed when "Auto" is selected and an account is linked, otherwise
@@ -455,88 +293,6 @@ export class EvalPanel {
     this.setMode(this.mode === 'off' ? 'engineLines' : 'off');
   }
 
-  // Validates the typed token with Lichess and applies it only if it is accepted.
-  // An empty field removes the token, which needs no check.
-  async checkToken() {
-    const token = this.tokenInput.value.trim();
-    if (!token) {
-      this.setTokenStatus(null);
-      this.updateSettings({ token: '', lichessUsername: '', lichessRatings: null });
-      return;
-    }
-    this.tokenCheck.disabled = true;
-    this.tokenCheck.classList.add('is-loading');
-    try {
-      await validateLichessToken(token);
-    } catch (error) {
-      this.setTokenStatus('error', error.message);
-      return;
-    } finally {
-      this.tokenCheck.classList.remove('is-loading');
-      this.updateTokenButtons();
-    }
-    // Fetch the account behind the token so the connected username can be shown.
-    let username = '';
-    try {
-      username = await fetchLichessAccount(token);
-    } catch (error) {
-      this.setTokenStatus('error', error.message);
-      // Keep the token but without a resolved username.
-      this.updateSettings({ token, lichessUsername: '' });
-      this.syncControls();
-      return;
-    }
-    let ratings = null;
-    try {
-      ratings = await fetchLichessRatings(token);
-    } catch {
-      ratings = null;
-    }
-    this.setTokenStatus('ok', `Connected as ${username}`);
-    this.toggleLichessForm(false);
-    this.updateSettings({ token, lichessUsername: username, lichessRatings: ratings });
-  }
-
-  // Removes the stored token without validating.
-  clearToken() {
-    this.tokenInput.value = '';
-    this.setTokenStatus(null);
-    this.toggleLichessForm(false);
-    this.updateSettings({ token: '', lichessUsername: '', lichessRatings: null });
-  }
-
-  toggleLichessForm(force) {
-    if (!this.lichessLinkForm) return;
-    const open = force === undefined ? this.lichessLinkForm.hidden : force;
-    this.lichessLinkForm.hidden = !open;
-    if (this.lichessLinkBtn) {
-      this.lichessLinkBtn.textContent = this.lichessLinkForm.hidden ? (this.settings.lichessUsername ? '[disconnect]' : '[connect]') : '[hide]';
-    }
-  }
-
-  // Shows a Lichess error in the token status. Other errors are logged only.
-  reportAccountError(error) {
-    if (error instanceof LichessError) {
-      this.setTokenStatus('error', error.message);
-    } else {
-      console.warn('Loading the Lichess account failed', error);
-    }
-  }
-
-  // kind: 'pending' | 'ok' | 'error' | null (no message).
-  setTokenStatus(kind, message = '') {
-    this.tokenStatus.textContent = message;
-    this.tokenStatus.dataset.kind = kind ?? '';
-  }
-
-  // Apply is enabled only after the input differs from the stored token; Clear is
-  // enabled only when a token is currently stored.
-  updateTokenButtons() {
-    const dirty = this.tokenInput.value.trim() !== this.settings.token;
-    this.tokenCheck.disabled = !dirty;
-    if (this.tokenClear) this.tokenClear.disabled = !this.settings.token;
-  }
-
   updateSettings(patch) {
     this.settings = normalizeSettings({ ...this.settings, ...patch });
     saveSettings(this.settings);
@@ -560,55 +316,7 @@ export class EvalPanel {
   syncControls() {
     this.modeGroup?.setValue(this.mode);
     this.explorer.syncControls();
-    this.linesGroup.setValue(this.settings.lines);
-    this.qualityGroup.setValue(this.settings.quality);
-    this.playRateViewGroup.setValue(this.settings.playRateView);
-    this.chancesViewGroup.setValue(this.settings.chancesView);
-    this.previewInput.checked = this.settings.preview;
-    if (this.continuationInput) {
-      this.continuationInput.checked = this.settings.showContinuation;
-      this.continuationInput.closest('.settings-item')?.setAttribute('aria-checked', String(this.settings.showContinuation));
-    }
-    if (this.engineArrowsInput) {
-      this.engineArrowsInput.checked = this.settings.showEngineArrows;
-      this.engineArrowsInput.closest('.settings-item')?.setAttribute('aria-checked', String(this.settings.showEngineArrows));
-    }
-    if (this.explorerScoresInput) this.explorerScoresInput.checked = this.settings.explorerScores;
-    this.tokenInput.value = this.settings.token;
-    this.tokenInput.placeholder = this.settings.token ? '' : 'Not set';
-    this.updateTokenButtons();
-    if (this.lichessName) {
-      const name = this.settings.lichessUsername || (this.settings.token ? 'connected' : 'not connected');
-      this.lichessName.textContent = name;
-      this.lichessName.classList.toggle('is-connected', Boolean(this.settings.token));
-    }
-    if (this.lichessConnectedDisplay) {
-      this.lichessConnectedDisplay.hidden = !this.settings.lichessUsername;
-    }
-    if (this.lichessModalName) {
-      this.lichessModalName.textContent = this.settings.lichessUsername || '';
-    }
-    if (this.lichessLinkForm) {
-      this.lichessLinkForm.hidden = Boolean(this.settings.lichessUsername);
-    }
-    if (this.tokenCheck) this.tokenCheck.hidden = Boolean(this.settings.lichessUsername);
-    if (this.tokenClear) this.tokenClear.hidden = !this.settings.lichessUsername;
-    if (this.tokenInput) this.tokenInput.disabled = Boolean(this.settings.lichessUsername);
-    if (this.lichessIcon) {
-      this.lichessIcon.querySelector('svg')?.classList.toggle('is-dim', !this.settings.lichessUsername);
-    }
-    if (this.lichessName) {
-      this.lichessName.classList.toggle('is-dim', !this.settings.lichessUsername);
-    }
-    if (this.lichessLinkBtn && this.lichessLinkForm?.hidden) {
-      this.lichessLinkBtn.textContent = this.settings.lichessUsername ? '[disconnect]' : '[connect]';
-    }
-    this.ratingLabel.textContent = this.settings.rating === 'auto' ? 'Auto' : String(this.settings.rating);
-    this.ratingItems.forEach((item) => {
-      const selected = item.dataset.value === String(this.settings.rating);
-      item.setAttribute('aria-selected', String(selected));
-      item.classList.toggle('selected', selected);
-    });
+    this.settingsUi.sync();
   }
 
   runExplorer() {
@@ -648,7 +356,7 @@ export class EvalPanel {
     const sized = this.mode !== 'evaluationSummary';
     this.section.classList.toggle('auto-height', !sized);
     setSplitEnabled(this.enabled && sized);
-    this.settingsBtn?.setAttribute('aria-pressed', String(this.settingsMenu ? !this.settingsMenu.hidden : false));
+    this.settingsUi.syncButtonState();
     this.body.replaceChildren();
 
     if (this.mode === 'off') {
