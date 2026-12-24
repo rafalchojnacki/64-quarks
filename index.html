@@ -7,6 +7,8 @@
     <!-- Runs before the stylesheets so the saved theme is applied before the first paint.
          main.js applies and normalizes the theme again once it loads. -->
     <script>
+      // Reads the shared key '64-quarks.theme' directly, because this runs before modules load.
+      // The prefix comes from KEY_PREFIX in src/storage.js; keep the two in sync.
       try {
         // Same names and legacy mapping as applyTheme in main.js.
         var savedTheme = localStorage.getItem('64-quarks.theme');

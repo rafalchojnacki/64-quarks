@@ -1,4 +1,13 @@
 import { parsePgn } from 'chessops/pgn';
+import {
+  KEY_PREFIX,
+  getBool,
+  getString,
+  setBool,
+  setString,
+  sessionGetJSON,
+  sessionSetJSON,
+} from './storage.js';
 import { Chessground } from '@lichess-org/chessground';
 import {
   fenOf,
@@ -143,11 +152,11 @@ let importOverrideConfirmed = false;// How the move list shows moves: 'inline', 
 let moveLayout = loadMoveLayout();
 let pendingImportChord = false;
 let pendingImportChordTimeout = null;
-let showDests = localStorage.getItem('64-quarks.showDests') !== 'false';
-let showLastMove = localStorage.getItem('64-quarks.showLastMove') !== 'false';
-let showStrips = localStorage.getItem('64-quarks.showStrips') !== 'false';
-let currentPieces = localStorage.getItem('64-quarks.pieces') || 'staunty';
-const STATE_KEY = '64-quarks.state';
+let showDests = getBool(`${KEY_PREFIX}showDests`, true);
+let showLastMove = getBool(`${KEY_PREFIX}showLastMove`, true);
+let showStrips = getBool(`${KEY_PREFIX}showStrips`, true);
+let currentPieces = getString(`${KEY_PREFIX}pieces`, null) || 'staunty';
+const STATE_KEY = `${KEY_PREFIX}state`;
 
 const turnColor = (fen) => (sideToMoveOfFen(fen) === 'w' ? 'white' : 'black');
 const orientation = () => (flipped ? 'black' : 'white');
@@ -415,10 +424,7 @@ function legalDests() {
 
 function saveState() {
   try {
-    sessionStorage.setItem(
-      STATE_KEY,
-      JSON.stringify({ moveTree, currentNodeId, flipped }),
-    );
+    sessionSetJSON(STATE_KEY, { moveTree, currentNodeId, flipped });
   } catch {
     /* ignore storage errors */
   }
@@ -2909,13 +2915,13 @@ const themeButtons = document.querySelectorAll('[data-theme-value]');
 
 function applyTheme(theme) {
   document.documentElement.dataset.theme = theme;
-  localStorage.setItem('64-quarks.theme', theme);
+  setString(`${KEY_PREFIX}theme`, theme);
   themeButtons.forEach((btn) => {
     btn.setAttribute('aria-pressed', String(btn.dataset.themeValue === theme));
   });
 }
 
-let savedTheme = localStorage.getItem('64-quarks.theme') || 'walnut';
+let savedTheme = getString(`${KEY_PREFIX}theme`, null) || 'walnut';
 if (savedTheme === 'blue' || savedTheme === 'modern') savedTheme = 'navy';
 if (savedTheme === 'classic' || savedTheme === 'brown' || savedTheme === 'wood') savedTheme = 'walnut';
 if (savedTheme === 'gray' || savedTheme === 'mono') savedTheme = 'graphite';
@@ -2938,7 +2944,7 @@ function applyPieces(set) {
   for (const abbrev of PIECE_ABBREVS) {
     document.documentElement.style.setProperty(`--piece-${abbrev}`, `url('/piece/${set}/${abbrev}.svg')`);
   }
-  localStorage.setItem('64-quarks.pieces', set);
+  setString(`${KEY_PREFIX}pieces`, set);
   pieceButtons.forEach((btn) => {
     btn.setAttribute('aria-pressed', String(btn.dataset.pieceValue === set));
   });
@@ -3000,7 +3006,7 @@ if (showStripsInput) {
   showStripsInput.addEventListener('change', () => {
     showStripsInput.closest('.settings-item')?.setAttribute('aria-checked', String(showStripsInput.checked));
     showStrips = showStripsInput.checked;
-    localStorage.setItem('64-quarks.showStrips', String(showStrips));
+    setBool(`${KEY_PREFIX}showStrips`, showStrips);
     refresh();
   });
 }
@@ -3100,7 +3106,7 @@ if (showDestsInput) {
   showDestsInput.addEventListener('change', () => {
     showDestsInput.closest('.settings-item')?.setAttribute('aria-checked', String(showDestsInput.checked));
     showDests = showDestsInput.checked;
-    localStorage.setItem('64-quarks.showDests', String(showDests));
+    setBool(`${KEY_PREFIX}showDests`, showDests);
     refresh();
   });
 }
@@ -3109,7 +3115,7 @@ if (showLastMoveInput) {
   showLastMoveInput.addEventListener('change', () => {
     showLastMoveInput.closest('.settings-item')?.setAttribute('aria-checked', String(showLastMoveInput.checked));
     showLastMove = showLastMoveInput.checked;
-    localStorage.setItem('64-quarks.showLastMove', String(showLastMove));
+    setBool(`${KEY_PREFIX}showLastMove`, showLastMove);
     refresh();
   });
 }
@@ -3136,12 +3142,7 @@ renderTimer();
 initSidebarSplit();
 
 function loadState() {
-  let saved;
-  try {
-    saved = JSON.parse(sessionStorage.getItem(STATE_KEY));
-  } catch {
-    return false;
-  }
+  const saved = sessionGetJSON(STATE_KEY, null);
   if (!saved) return false;
 
   if (saved.moveTree) {

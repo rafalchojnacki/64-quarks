@@ -1,5 +1,6 @@
 // Layout of the move list: how moves and variations are displayed.
 import { positionPopover, segmentedGroup } from './ui.js';
+import { KEY_PREFIX, getString, setString } from './storage.js';
 
 // Keys are stored in localStorage, so they stay as they were; only labels and order change.
 export const MOVE_LAYOUTS = {
@@ -19,24 +20,15 @@ export const MOVE_LAYOUTS = {
 
 export const DEFAULT_MOVE_LAYOUT = 'mixed';
 
-const STORAGE_KEY = '64-quarks.moveLayout';
+const STORAGE_KEY = `${KEY_PREFIX}moveLayout`;
 
 export function loadMoveLayout() {
-  let saved = null;
-  try {
-    saved = localStorage.getItem(STORAGE_KEY);
-  } catch {
-    /* ignore storage errors */
-  }
+  const saved = getString(STORAGE_KEY, null);
   return Object.hasOwn(MOVE_LAYOUTS, saved) ? saved : DEFAULT_MOVE_LAYOUT;
 }
 
 function saveMoveLayout(value) {
-  try {
-    localStorage.setItem(STORAGE_KEY, value);
-  } catch {
-    /* ignore storage errors */
-  }
+  setString(STORAGE_KEY, value);
 }
 
 // Wires the Moves gear button, its settings area and the Layout control.

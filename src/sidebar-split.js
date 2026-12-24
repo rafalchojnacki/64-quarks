@@ -2,7 +2,9 @@
 // of the right side panel. The share of the panel height given to Evaluation is stored
 // as a fraction and clamped so both sections keep a usable minimum height.
 
-const STORAGE_KEY = '64-quarks.analysisShare';
+import { KEY_PREFIX, getString, setString } from './storage.js';
+
+const STORAGE_KEY = `${KEY_PREFIX}analysisShare`;
 const DEFAULT_SHARE = 0.4;
 const MIN_ANALYSIS_PX = 120;
 const MIN_MOVES_PX = 120;
@@ -100,14 +102,10 @@ export function initSidebarSplit(doc = document) {
 }
 
 function loadShare() {
-  const value = Number(localStorage.getItem(STORAGE_KEY));
+  const value = Number(getString(STORAGE_KEY, null));
   return Number.isFinite(value) && value > 0 && value < 1 ? value : DEFAULT_SHARE;
 }
 
 function saveShare(value) {
-  try {
-    localStorage.setItem(STORAGE_KEY, String(Math.round(value * 1000) / 1000));
-  } catch {
-    /* ignore storage errors */
-  }
+  setString(STORAGE_KEY, String(Math.round(value * 1000) / 1000));
 }

@@ -1,3 +1,5 @@
+import { KEY_PREFIX, getJSON, setJSON } from '../storage.js';
+
 export const LINE_COUNTS = [1, 2, 3, 4, 5, 6];
 
 // Keys are stored in saved settings, so they stay the same when labels change.
@@ -33,24 +35,14 @@ export const CHANCES_VIEWS = [
 
 export const DEFAULT_SETTINGS = { lines: 3, quality: 'standard', rating: 'auto', playRateView: 'both', chancesView: 'peers', preview: false, token: '', lichessUsername: '', explorerScores: true, lichessRatings: null, showEngineArrows: false, showContinuation: true };
 
-const STORAGE_KEY = '64-quarks.eval';
+const STORAGE_KEY = `${KEY_PREFIX}eval`;
 
 export function loadSettings() {
-  let saved = null;
-  try {
-    saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
-  } catch {
-    /* ignore corrupt storage */
-  }
-  return normalizeSettings(saved);
+  return normalizeSettings(getJSON(STORAGE_KEY, null));
 }
 
 export function saveSettings(settings) {
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(normalizeSettings(settings)));
-  } catch {
-    /* ignore storage errors */
-  }
+  setJSON(STORAGE_KEY, normalizeSettings(settings));
 }
 
 // Falls back to defaults for any missing or out-of-range value.
