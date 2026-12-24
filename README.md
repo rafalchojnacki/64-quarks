@@ -35,11 +35,12 @@ browser and are loaded when evaluation needs them.
   the app queries it with classical, FIDE, over-the-board inputs at 2578 Elo,
   independently of the Peer rating.
 
-The DSC model file is not shipped with this repository (it is about 90 MB).
-Serve a converted ONNX export as `public/models/dsc-23m-fen.onnx`, or host it
-elsewhere and update `DSC_MODEL_URL` in `src/eval/dsc.js`. Without that file,
-the Masters probability has no fallback value and the panel reports a DSC
-error.
+The model weights are downloaded from a default URL in `src/eval/maia.js` and
+`src/eval/dsc.js`; they are not in this repository. Set `VITE_MAIA_MODEL_URL`
+or `VITE_DSC_MODEL_URL` (see `.env.example`) to use other weights, including a
+file in `public/` referenced under the base path. Optional `VITE_*_MODEL_SHA256`
+variables pin the bytes. The default host is an `r2.dev` URL, which Cloudflare
+rate-limits and does not recommend for production; use a custom domain there.
 
 ## Run
 

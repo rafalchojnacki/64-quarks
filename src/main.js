@@ -1582,7 +1582,7 @@ function openPromotion(orig, dest, color) {
       btn.title = PROMOTION_NAMES[piece];
       btn.setAttribute('aria-label', PROMOTION_NAMES[piece]);
       const img = document.createElement('img');
-      img.src = `/piece/${currentPieces}/${color}${piece.toUpperCase()}.svg`;
+      img.src = `${import.meta.env.BASE_URL}piece/${currentPieces}/${color}${piece.toUpperCase()}.svg`;
       img.alt = PROMOTION_NAMES[piece];
       btn.appendChild(img);
       btn.addEventListener('click', () => completePromotion(piece));
@@ -1930,7 +1930,7 @@ function buildBoardEditorPalette() {
       btn.setAttribute('aria-label', label);
       btn.setAttribute('aria-pressed', 'false');
       const img = document.createElement('img');
-      img.src = `/piece/${currentPieces}/${color}${type.toUpperCase()}.svg`;
+      img.src = `${import.meta.env.BASE_URL}piece/${currentPieces}/${color}${type.toUpperCase()}.svg`;
       img.alt = '';
       btn.appendChild(img);
       buttons.push(btn);
@@ -2942,7 +2942,7 @@ function applyPieces(set) {
   currentPieces = set;
   document.documentElement.dataset.pieces = set;
   for (const abbrev of PIECE_ABBREVS) {
-    document.documentElement.style.setProperty(`--piece-${abbrev}`, `url('/piece/${set}/${abbrev}.svg')`);
+    document.documentElement.style.setProperty(`--piece-${abbrev}`, `url('${import.meta.env.BASE_URL}piece/${set}/${abbrev}.svg')`);
   }
   setString(`${KEY_PREFIX}pieces`, set);
   pieceButtons.forEach((btn) => {

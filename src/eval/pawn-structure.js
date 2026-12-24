@@ -8,7 +8,7 @@
 // Files that are not written are unconstrained. A pattern matches when every written
 // entry holds for the position, either as-is or with the colours inverted.
 
-const DATA_URL = '/data/pawn-structures.json';
+const DATA_URL = `${import.meta.env.BASE_URL}data/pawn-structures.json`;
 
 let structuresPromise = null;
 const compiledPatterns = new Map();

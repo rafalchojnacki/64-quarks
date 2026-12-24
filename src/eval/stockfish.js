@@ -1,6 +1,6 @@
 import { parseInfoLine } from './format.js';
 
-export const ENGINE_URL = '/engine/stockfish-18-lite-single.js';
+export const ENGINE_URL = `${import.meta.env.BASE_URL}engine/stockfish-18-lite-single.js`;
 
 // Wraps a Stockfish Web Worker. Only one search runs at a time: Stockfish
 // misbehaves if `go` arrives before the previous `bestmove`, so a new request

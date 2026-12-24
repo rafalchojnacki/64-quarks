@@ -1,10 +1,16 @@
 import { isGameOverFen } from '../rules.js';
 import { swapWdl } from './format.js';
+import { resolveModelUrl, verifySha256 } from './model-source.js';
 
 // Hosted on a Cloudflare R2 bucket rather than bundled: the ~88 MiB model exceeds
 // Cloudflare Pages' 25 MiB per-file limit.
-export const MAIA_MODEL_URL =
-  'https://pub-30bb575c84bc40baa6d228c2660de2ad.r2.dev/maia3_23m.onnx';
+// Override with VITE_MAIA_MODEL_URL (and VITE_MAIA_MODEL_SHA256 to pin the bytes).
+export const MAIA_MODEL_URL = resolveModelUrl(
+  import.meta.env,
+  'VITE_MAIA_MODEL_URL',
+  'https://pub-30bb575c84bc40baa6d228c2660de2ad.r2.dev/maia3_23m.onnx',
+);
+export const MAIA_MODEL_SHA256 = import.meta.env?.VITE_MAIA_MODEL_SHA256 ?? '';
 
 let loading = null;
 let statusListener = null;
@@ -29,6 +35,7 @@ export function loadMaia(onStatus) {
         url: MAIA_MODEL_URL,
         onProgress: (loaded, total) => emitStatus({ phase: 'download', loaded, total }),
       });
+      await verifySha256(modelBytes, MAIA_MODEL_SHA256);
       emitStatus({ phase: 'prepare' });
       const instance = new Maia3({
         variant: '23m',

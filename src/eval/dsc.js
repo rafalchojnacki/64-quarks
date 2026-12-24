@@ -1,11 +1,17 @@
 // DSC-23M-FEN inference in the browser. The model is a master-focused
 // human-move predictor; only its move probabilities are used here, for the
-// Masters probability column. The ONNX file is not shipped by default: place a
-// converted file at public/models/dsc-23m-fen.onnx, or host it elsewhere and
-// update DSC_MODEL_URL below.
+// Masters probability column. The ONNX file is downloaded from DSC_MODEL_URL,
+// which can be overridden with VITE_DSC_MODEL_URL (see .env.example).
 import { legalMoves, positionFromFen, sideToMove } from '../rules.js';
+import { resolveModelUrl, verifySha256 } from './model-source.js';
 
-export const DSC_MODEL_URL = 'https://pub-30bb575c84bc40baa6d228c2660de2ad.r2.dev/dsc-23m-fen.onnx';
+export const DSC_MODEL_URL = resolveModelUrl(
+  import.meta.env,
+  'VITE_DSC_MODEL_URL',
+  'https://pub-30bb575c84bc40baa6d228c2660de2ad.r2.dev/dsc-23m-fen.onnx',
+);
+// Optional SHA-256 (hex) of the model bytes, from VITE_DSC_MODEL_SHA256.
+export const DSC_MODEL_SHA256 = import.meta.env?.VITE_DSC_MODEL_SHA256 ?? '';
 
 // Query for the Masters column: a 2578 FIDE-rated OTB classical game. Frozen so
 // the shared ratings array cannot be changed by a caller.
@@ -127,6 +133,7 @@ export async function loadDsc(onStatus) {
             if (bytes.length && bytes[0] === 60) {
               throw new Error('model file not found');
             }
+            await verifySha256(bytes.buffer, DSC_MODEL_SHA256);
             onStatus?.({ phase: 'prepare' });
             const ort = await import('onnxruntime-web');
             const session = await ort.InferenceSession.create(bytes.buffer, {
@@ -174,6 +181,7 @@ export async function loadDsc(onStatus) {
       if (bytes.length && bytes[0] === 60) {
         throw new Error('model file not found');
       }
+      await verifySha256(bytes.buffer, DSC_MODEL_SHA256);
 
       // Store the downloaded model for subsequent page loads (best-effort).
       if (typeof caches !== 'undefined') {
