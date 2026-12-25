@@ -550,10 +550,17 @@
 
 .import-lichess-toolbar {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
+  flex-wrap: wrap;
+  align-items: flex-start;
   gap: 12px;
   margin-top: 14px;
+}
+
+/* One filter: its title sits above the control. */
+.import-lichess-filter {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
 }
 
 .import-lichess-toolbar-actions {
@@ -562,10 +569,49 @@
   flex: 0 0 auto;
 }
 
+.import-lichess-filter-title {
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+/* Opponent name input, coloured like the dropdown buttons. Fills its field. */
+.import-lichess-filter--opponent {
+  flex: 1 1 200px;
+  min-width: 0;
+  position: relative;
+}
+
+.import-lichess-input {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 4px 8px;
+  font: inherit;
+  font-size: 13px;
+  color: var(--text-main);
+  background: color-mix(in srgb, var(--text-main) 6%, transparent);
+  border: 1px solid color-mix(in srgb, var(--text-dim) 35%, transparent);
+  border-radius: 6px;
+}
+
+.import-lichess-input::placeholder {
+  color: var(--text-dim);
+}
+
+.import-lichess-input:focus-visible {
+  outline: none;
+  border-color: var(--accent);
+}
+
 .import-lichess-status {
+  display: block;
+  margin-top: 12px;
   color: var(--text-muted);
   font-size: 13px;
   line-height: 1.4;
+}
+
+.import-lichess-status[hidden] {
+  display: none;
 }
 
 .import-lichess-more {

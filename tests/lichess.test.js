@@ -86,6 +86,71 @@ describe('token origin', () => {
   });
 });
 
+describe('fetchLichessGames', () => {
+  it('asks for the games of one speed when perfType is given', async () => {
+    const calls = stubFetch(() => new Response('', { status: 200 }));
+    const client = createLichessClient();
+    await client.fetchLichessGames('alice', 'tok-games', 10, { perfType: 'blitz' });
+    const url = new URL(calls[0].url);
+    expect(url.pathname).toBe('/api/games/user/alice');
+    expect(url.searchParams.get('perfType')).toBe('blitz');
+    expect(url.searchParams.get('max')).toBe('10');
+  });
+
+  it('adds the rated, side and opponent filters when given', async () => {
+    const calls = stubFetch(() => new Response('', { status: 200 }));
+    const client = createLichessClient();
+    await client.fetchLichessGames('alice', 'tok-games', 10, { rated: false, color: 'black', vs: 'bob' });
+    const url = new URL(calls[0].url);
+    expect(url.searchParams.get('rated')).toBe('false');
+    expect(url.searchParams.get('color')).toBe('black');
+    expect(url.searchParams.get('vs')).toBe('bob');
+    expect(url.searchParams.has('perfType')).toBe(false);
+  });
+
+  it('sends no perfType filter when none is given', async () => {
+    const calls = stubFetch(() => new Response('', { status: 200 }));
+    const client = createLichessClient();
+    await client.fetchLichessGames('alice', 'tok-games', 20);
+    const url = new URL(calls[0].url);
+    expect(url.searchParams.has('perfType')).toBe(false);
+    expect(url.searchParams.has('rated')).toBe(false);
+    expect(url.searchParams.has('color')).toBe(false);
+    expect(url.searchParams.has('vs')).toBe(false);
+    expect(url.searchParams.get('max')).toBe('20');
+    expect(url.searchParams.get('clocks')).toBe('true');
+  });
+});
+
+describe('fetchPlayerSuggestions', () => {
+  it('asks for usernames that start with the term, in their preferred casing', async () => {
+    const calls = stubFetch(() => new Response(JSON.stringify(['Magnus', 'MagnusFan']), { status: 200 }));
+    const client = createLichessClient();
+    const names = await client.fetchPlayerSuggestions('magn');
+    const url = new URL(calls[0].url);
+    expect(url.pathname).toBe('/api/player/autocomplete');
+    expect(url.searchParams.get('term')).toBe('magn');
+    expect(url.searchParams.get('names')).toBe('true');
+    expect(calls[0].init.headers.Authorization).toBeUndefined();
+    expect(names).toEqual(['Magnus', 'MagnusFan']);
+  });
+
+  it('sends the token only when one is given', async () => {
+    const calls = stubFetch(() => new Response('[]', { status: 200 }));
+    const client = createLichessClient();
+    await client.fetchPlayerSuggestions('magn', 'tok-suggest');
+    expect(calls[0].init.headers.Authorization).toBe('Bearer tok-suggest');
+  });
+
+  it('reports a rate limit and a malformed response as LichessError', async () => {
+    stubFetch(() => new Response('', { status: 429 }));
+    await expect(createLichessClient().fetchPlayerSuggestions('magn')).rejects.toThrow(LichessError);
+
+    stubFetch(() => new Response('{"not": "a list"}', { status: 200 }));
+    await expect(createLichessClient().fetchPlayerSuggestions('magn')).rejects.toThrow('invalid response');
+  });
+});
+
 describe('createLichessClient', () => {
   it('keeps the 429 cooldown inside the client and ends it when the clock passes it', async () => {
     let t = 1_000_000;

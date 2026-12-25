@@ -30,7 +30,7 @@ import '@fontsource/geist-sans/500.css';
 import '@fontsource/geist-sans/600.css';
 import '@fontsource/geist-sans/700.css';
 import { EvalPanel } from './eval/panel.js';
-import { fetchLichessAccount, fetchLichessGames, LichessError } from './eval/lichess.js';
+import { fetchLichessAccount, fetchLichessGames, fetchPlayerSuggestions, LichessError } from './eval/lichess.js';
 import { createDialog, createDropdown } from './ui.js';
 import {
   buildPgn,
@@ -610,6 +610,7 @@ createLichessGames({
     status: document.getElementById('games-status'),
     more: document.getElementById('games-more'),
     list: document.getElementById('games-list'),
+    filters: document.getElementById('games-filters'),
   },
   createDialog,
   Chessground,
@@ -620,6 +621,7 @@ createLichessGames({
   }),
   fetchLichessGames,
   fetchLichessAccount,
+  fetchPlayerSuggestions,
   LichessError,
   formatTimeControl,
   onImportGame: (pgn, ownerColor) => importPgn(pgn, ownerColor),

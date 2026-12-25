@@ -216,10 +216,20 @@ export function createLichessClient({ fetch = globalThis.fetch, now = Date.now, 
   }
 
   // Fetches the most recent games of a Lichess user. Resolves with an array of
-  // game objects (NDJSON), newest first. Needs a token for the user's own games;
-  // anonymous access is throttled and only sees public games.
-  function fetchLichessGames(username, token, max = 10) {
-    const url = `https://lichess.org/api/games/user/${encodeURIComponent(username)}?max=${encodeURIComponent(String(max))}&opening=true&clocks=true`;
+  // game objects (NDJSON), newest first. Optional filters, each null for "no filter":
+  //   perfType: a speed value from SPEEDS
+  //   rated:    true for rated games only, false for casual games only
+  //   color:    'white' or 'black', the side the user played
+  //   vs:       username of the opponent
+  // Needs a token for the user's own games; anonymous access is throttled and only
+  // sees public games.
+  function fetchLichessGames(username, token, max = 10, { perfType = null, rated = null, color = null, vs = null } = {}) {
+    const params = new URLSearchParams({ max: String(max), opening: 'true', clocks: 'true' });
+    if (perfType) params.set('perfType', perfType);
+    if (rated !== null) params.set('rated', String(rated));
+    if (color) params.set('color', color);
+    if (vs) params.set('vs', vs);
+    const url = `https://lichess.org/api/games/user/${encodeURIComponent(username)}?${params}`;
     return enqueue(async () => {
       if (token) assertTokenOrigin(url);
       let response;
@@ -251,6 +261,30 @@ export function createLichessClient({ fetch = globalThis.fetch, now = Date.now, 
             throw new LichessError('invalid response from Lichess');
           }
         });
+    });
+  }
+
+  // Usernames that start with `term` (the API needs at least 4 characters). Resolves
+  // with an array of usernames in their preferred casing. The token is optional and is
+  // sent only when given.
+  function fetchPlayerSuggestions(term, token = '') {
+    const url = `https://lichess.org/api/player/autocomplete?${new URLSearchParams({ term, names: 'true' })}`;
+    return enqueue(async () => {
+      if (token) assertTokenOrigin(url);
+      let response;
+      try {
+        response = await fetch(url, { headers: { Accept: 'application/json', ...(token ? authHeaders(token) : {}) } });
+      } catch {
+        throw new LichessError('network error, try again');
+      }
+      if (response.status === 401 || response.status === 403) {
+        throw new LichessError('Lichess rejected the API token');
+      }
+      if (response.status === 429) throw new LichessError('rate limited, try again later');
+      if (!response.ok) throw new LichessError('Lichess is not responding right now, try again later');
+      const data = await response.json();
+      if (!Array.isArray(data)) throw new LichessError('invalid response from Lichess');
+      return data.filter((name) => typeof name === 'string');
     });
   }
 
@@ -331,6 +365,7 @@ export function createLichessClient({ fetch = globalThis.fetch, now = Date.now, 
     validateLichessToken,
     fetchLichessAccount,
     fetchLichessGames,
+    fetchPlayerSuggestions,
     fetchLichessRatings,
     fetchPeerDatabase,
     fetchMastersDatabase,
@@ -349,6 +384,7 @@ export const {
   validateLichessToken,
   fetchLichessAccount,
   fetchLichessGames,
+  fetchPlayerSuggestions,
   fetchLichessRatings,
   fetchPeerDatabase,
   fetchMastersDatabase,
