@@ -415,7 +415,7 @@ export function createExplorer({
       spans.push(el('span', 'eval-col eval-col-wdl'), el('span', 'eval-col eval-col-circles'));
       header.append(...spans);
       if (showScores) header.querySelector('.eval-col-score').append(label('Score'));
-      header.querySelector('.eval-col-wdl').append(label('Chances'));
+      header.querySelector('.eval-col-wdl').append(label('Results'));
       header.querySelector('.eval-col-circles').append(label('Play rate'));
       body.append(header);
 
@@ -458,7 +458,7 @@ export function createExplorer({
     spans.push(el('span', 'eval-col eval-col-wdl'), el('span', 'eval-col eval-col-circles'));
     header.append(...spans);
     if (showScores) header.querySelector('.eval-col-score').append(label('Score'));
-    header.querySelector('.eval-col-wdl').append(label('Chances'));
+    header.querySelector('.eval-col-wdl').append(label('Results'));
     header.querySelector('.eval-col-circles').append(label('Play rate'));
     body.append(header);
 
