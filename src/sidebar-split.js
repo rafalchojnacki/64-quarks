@@ -5,7 +5,8 @@
 import { KEY_PREFIX, getString, setString } from './storage.js';
 
 const STORAGE_KEY = `${KEY_PREFIX}analysisShare`;
-const DEFAULT_SHARE = 0.4;
+// Sized so five engine lines fit without scrolling at a 900px-tall window.
+const DEFAULT_SHARE = 0.67;
 const MIN_ANALYSIS_PX = 120;
 const MIN_MOVES_PX = 120;
 const KEY_STEP = 0.02;
