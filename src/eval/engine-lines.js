@@ -2,7 +2,7 @@ import { loadMaia, MAIA_MODEL_URL, scoreMoves } from './maia.js';
 import { DSC_MASTERS_QUERY, DSC_MODEL_URL, loadDsc, predictDsc } from './dsc.js';
 import { el } from '../ui.js';
 import { estimatedLabel, PEER_CHANCES_ESTIMATE_TIP, PLAY_RATE_ESTIMATE_TIP } from './tooltip.js';
-import { formatScore, lossBand, lossForLine } from './format.js';
+import { formatBoundedScore, lossBand, lossForLine } from './format.js';
 import { applyUci, sideToMoveOfFen, uciLineParts, uciToSan } from '../rules.js';
 import { QUALITY_LEVELS } from './settings.js';
 import {
@@ -656,7 +656,7 @@ export function createEngineLines({
     }
     primary.append(moveEl);
     const scoreWrap = el('span', 'eval-score-wrap');
-    scoreWrap.append(el('span', 'eval-score', formatScore(line.score, sideToMoveOfFen(fen))));
+    scoreWrap.append(el('span', 'eval-score', formatBoundedScore(line.score, sideToMoveOfFen(fen), line.bound)));
     scoreWrap.append(scoreSourceSlot());
     primary.append(scoreWrap);
 

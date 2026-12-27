@@ -70,6 +70,17 @@ export function formatScore(score, sideToMove) {
   return `${pawns > 0 ? '+' : ''}${pawns.toFixed(1)}`;
 }
 
+// Like formatScore, for a line whose score may be a bound (bound is 'upper', 'lower' or
+// null). A bound is an inequality on the side to move's score, so it is written as
+// one from White's point of view: '≤' for an upper bound on White's score, '≥' for
+// a lower bound, and the other way round when Black is to move.
+export function formatBoundedScore(score, sideToMove, bound) {
+  const text = formatScore(score, sideToMove);
+  if (!bound) return text;
+  const whiteAtLeast = (bound === 'upper') === (sideToMove !== 'w');
+  return `${whiteAtLeast ? '≥' : '≤'} ${text}`;
+}
+
 // 1 to 5 circles for a probability in [0, 1].
 export function circlesForProbability(p) {
   if (!Number.isFinite(p)) return 1;
