@@ -293,7 +293,7 @@ export function createEvaluationSummary({
     header.setAttribute('aria-hidden', 'true');
     const scoreCol = el('span', 'eval-col eval-col-score');
     const scoreWrap = el('span', 'eval-score-wrap');
-    scoreWrap.append(el('span', 'eval-col-label', 'Score'));
+    scoreWrap.append(el('span', 'eval-col-label', 'Engine score'));
     scoreWrap.append(el('span', 'eval-source-slot'));
     scoreCol.append(scoreWrap);
     header.append(el('span', 'eval-col eval-col-move'), scoreCol);

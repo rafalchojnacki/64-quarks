@@ -545,7 +545,7 @@ export function createEngineLines({
     header.append(...spans);
     const score = header.children[1];
     const scoreHeaderWrap = el('span', 'eval-score-wrap');
-    scoreHeaderWrap.append(label('Score'));
+    scoreHeaderWrap.append(label('Engine score'));
     scoreHeaderWrap.append(el('span', 'eval-source-slot'));
     score.append(scoreHeaderWrap);
     if (chancesView !== 'off') {
