@@ -165,4 +165,21 @@ describe('StockfishEngine', () => {
     expect(worker.terminate).toHaveBeenCalledTimes(1);
     expect(timers.count).toBe(0);
   });
+
+  it('clears the hash before each search, so results do not depend on earlier searches', () => {
+    const { engine, worker } = startEngine();
+    request(engine);
+    worker.emit('bestmove e2e4');
+    engine.analyze({ fen: 'other', multiPV: 1, nodes: 100 });
+    worker.emit('bestmove e2e4');
+    const commands = worker.sent.filter((m) => m === 'ucinewgame' || m.startsWith('position fen') || m.startsWith('go '));
+    expect(commands).toEqual([
+      'ucinewgame',
+      'position fen start',
+      'go nodes 100',
+      'ucinewgame',
+      'position fen other',
+      'go nodes 100',
+    ]);
+  });
 });

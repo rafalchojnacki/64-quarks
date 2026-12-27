@@ -156,6 +156,9 @@ export class StockfishEngine {
     const search = this.pending;
     this.pending = null;
     this.current = search;
+    // Clears the transposition table, so a result depends only on the position and
+    // settings, not on the searches run before it.
+    this.worker.postMessage('ucinewgame');
     this.worker.postMessage(`setoption name MultiPV value ${search.multiPV}`);
     this.worker.postMessage(`position fen ${search.fen}`);
     const restrict = search.searchMoves?.length ? ` searchmoves ${search.searchMoves.join(' ')}` : '';
