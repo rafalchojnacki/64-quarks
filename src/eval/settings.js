@@ -35,7 +35,7 @@ export const CHANCES_VIEWS = [
 // in memory with the other settings but stored under its own key (TOKEN_KEY), not
 // in the preferences blob.
 
-export const DEFAULT_SETTINGS = { lines: 3, quality: 'standard', rating: 'auto', playRateView: 'both', chancesView: 'peers', preview: false, token: '', lichessUsername: '', explorerScores: true, lichessRatings: null, showEngineArrows: false, showContinuation: true };
+export const DEFAULT_SETTINGS = { lines: 5, quality: 'standard', rating: 'auto', playRateView: 'both', chancesView: 'peers', preview: false, token: '', lichessUsername: '', explorerScores: true, lichessRatings: null, showEngineArrows: false, showContinuation: true };
 
 const STORAGE_KEY = `${KEY_PREFIX}eval`;
 const TOKEN_KEY = `${KEY_PREFIX}lichessToken`;

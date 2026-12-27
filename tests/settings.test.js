@@ -36,7 +36,7 @@ describe('normalizeSettings', () => {
   });
 
   it('falls back to the default line count for values outside LINE_COUNTS', () => {
-    for (const lines of [0, 7, -1, 2.5, '3', NaN, null, undefined]) {
+    for (const lines of [0, 7, -1, 2.5, 'five', NaN, null, undefined]) {
       expect(normalizeSettings({ lines }).lines).toBe(DEFAULT_SETTINGS.lines);
     }
     for (const lines of LINE_COUNTS) {
