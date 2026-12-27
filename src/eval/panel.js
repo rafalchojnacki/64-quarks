@@ -167,7 +167,7 @@ export class EvalPanel {
     this.render();
   }
 
-  // Starts the network work for the linked Lichess account (see settings-menu.js).
+  // Starts the network work for the connected Lichess account (see settings-menu.js).
   // Call once after construction.
   init() {
     this.settingsUi.init();
@@ -194,7 +194,7 @@ export class EvalPanel {
 
 
   // Peer rating used for the Lichess peer database: the account's rating for the
-  // current speed when "Auto" is selected and an account is linked, otherwise
+  // current speed when "Auto" is selected and an account is connected, otherwise
   // the manual setting (or 1500 when Auto has no account rating to use).
   effectivePeerRating() {
     if (this.settings.rating !== 'auto') return this.settings.rating;

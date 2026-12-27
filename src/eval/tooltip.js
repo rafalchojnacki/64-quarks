@@ -9,10 +9,10 @@ export function attachTip(node, lines) {
 
 // Tooltip text for the dim "estimated" icon on the Peer chances and Play rate headers.
 export const PEER_CHANCES_ESTIMATE_TIP = [
-  'Estimated by AI model (Maia3) using the Peer rating setting. If it is Auto, your linked Lichess rating for the game\'s speed is used (blitz if the time control is unknown). Without a connected account, or with no rating for that speed, 1500 is used. These are AI estimates, not game statistics, so their accuracy may vary.',
+  'Estimated by AI model (Maia3) using the Peer rating setting. If it is Auto, your connected Lichess rating for the game\'s speed is used (blitz if the time control is unknown). Without a connected account, or with no rating for that speed, 1500 is used. These are AI estimates, not game statistics, so their accuracy may vary.',
 ];
 export const PLAY_RATE_ESTIMATE_TIP = [
-  'Estimated by AI model: Maia3 for peers, using the Peer rating setting, and DSC-23M-FEN for masters. If the setting is Auto, your linked Lichess rating for the game\'s speed is used for peers (blitz if the time control is unknown). Without a connected account, or with no rating for that speed, 1500 is used. These are AI estimates, not game statistics, so their accuracy may vary.',
+  'Estimated by AI model: Maia3 for peers, using the Peer rating setting, and DSC-23M-FEN for masters. If the setting is Auto, your connected Lichess rating for the game\'s speed is used for peers (blitz if the time control is unknown). Without a connected account, or with no rating for that speed, 1500 is used. These are AI estimates, not game statistics, so their accuracy may vary.',
 ];
 
 // Column header label with a dim icon marking the column as partly estimated.

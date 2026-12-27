@@ -333,7 +333,7 @@ export function createSettingsMenu({ elements: { doc = document } = {}, getSetti
   bind();
 
   return {
-    // Starts the network work for the linked Lichess account (username and ratings
+    // Starts the network work for the connected Lichess account (username and ratings
     // when missing). Call once after construction.
     init() {
       const settings = getSettings();
