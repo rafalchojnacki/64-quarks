@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatBoundedScore, formatGameCount, formatPercent, formatScore, parseInfoLine } from '../src/eval/format.js';
+import { formatGameCount, formatPercent, formatScore, parseInfoLine } from '../src/eval/format.js';
 import { applyUci, materialSummary, uciToSan } from '../src/rules.js';
 
 const START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
@@ -119,27 +119,5 @@ describe('formatGameCount', () => {
     expect(formatGameCount(999, { suffix: '' })).toBe('999');
     expect(formatGameCount(1234, { suffix: '' })).toBe('1k');
     expect(formatGameCount(1000000, { suffix: '' })).toBe('1M');
-  });
-});
-
-describe('formatBoundedScore', () => {
-  it('matches formatScore for exact scores', () => {
-    expect(formatBoundedScore({ cp: -10 }, 'w', null)).toBe(formatScore({ cp: -10 }, 'w'));
-    expect(formatBoundedScore({ cp: 50 }, 'b', null)).toBe(formatScore({ cp: 50 }, 'b'));
-  });
-
-  it('writes an upper bound on White to move as an upper limit', () => {
-    expect(formatBoundedScore({ cp: -10 }, 'w', 'upper')).toBe('≤ -0.1');
-  });
-
-  it('writes a lower bound on White to move as a lower limit', () => {
-    expect(formatBoundedScore({ cp: 30 }, 'w', 'lower')).toBe('≥ +0.3');
-  });
-
-  it('flips the inequality from White’s view when Black is to move', () => {
-    // Black's score is at most +0.1 (cp 10), so White's is at least -0.1.
-    expect(formatBoundedScore({ cp: 10 }, 'b', 'upper')).toBe('≥ -0.1');
-    // Black's score is at least +0.5 (cp 50), so White's is at most -0.5.
-    expect(formatBoundedScore({ cp: 50 }, 'b', 'lower')).toBe('≤ -0.5');
   });
 });

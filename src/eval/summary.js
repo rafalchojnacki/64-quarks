@@ -3,7 +3,7 @@ import { loadMaia, predictPositionWdl } from './maia.js';
 import { fetchMastersDatabase, fetchPeerDatabase, ALL_SPEEDS } from './lichess.js';
 import { el } from '../ui.js';
 import { estimatedLabel, hideTip, PEER_CHANCES_ESTIMATE_TIP } from './tooltip.js';
-import { formatBoundedScore, formatGameCount } from './format.js';
+import { formatGameCount, formatScore } from './format.js';
 import { materialSummary, START_FEN, sideToMoveOfFen } from '../rules.js';
 import { QUALITY_LEVELS } from './settings.js';
 import {
@@ -141,7 +141,6 @@ export function createEvaluationSummary({
     const engine = ensureEngine();
     const errors = [];
     let score = null;
-    let scoreBound = null;
     let engineWdl = null;
 
     try {
@@ -176,7 +175,6 @@ export function createEvaluationSummary({
       if (result.error) throw new Error(result.error.message);
       if (!result.cancelled && result.lines?.length) {
         score = result.lines[0].score;
-        scoreBound = result.lines[0].bound ?? null;
         engineWdl = result.lines[0].wdl ?? null;
       }
     } catch (error) {
@@ -236,7 +234,6 @@ export function createEvaluationSummary({
       state: 'done',
       fen,
       score,
-      scoreBound,
       peerChances,
       peerStats,
       opening,
@@ -314,7 +311,7 @@ export function createEvaluationSummary({
     if (loading) {
       scoreWrapCell.append(el('span', 'eval-skeleton eval-skeleton-score'), el('span', 'eval-source-slot'));
     } else if (view.score) {
-      scoreWrapCell.append(el('span', 'eval-score', formatBoundedScore(view.score, sideToMoveOfFen(view.fen), view.scoreBound)));
+      scoreWrapCell.append(el('span', 'eval-score', formatScore(view.score, sideToMoveOfFen(view.fen))));
       scoreWrapCell.append(scoreSourceSlot());
     } else {
       scoreWrapCell.append(el('span', 'eval-empty-inline', '—'));
