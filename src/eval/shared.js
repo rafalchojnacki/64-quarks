@@ -9,6 +9,7 @@ export const MSG_MOVE_PROBABILITY_FAILED = 'Move probability estimates are unava
 export const MSG_CHANCES_FAILED = 'Predicted win/draw/loss rates are unavailable right now. Check your connection and try again.';
 export const MSG_PEER_STATS_FAILED = 'Peer game statistics are unavailable right now. Check your connection and try again.';
 export const MSG_EXPLORER_FAILED = 'The opening explorer is unavailable right now. Check your connection and try again.';
+export const MSG_GAME_LIST_FAILED = 'The game list is unavailable right now. Check your connection and try again.';
 
 export function userFacingError(userMessage, error) {
   console.warn(userMessage, error);

@@ -279,3 +279,19 @@ describe('MoveTree variation helpers', () => {
     expect(tree.variationHead(nc6)).toBe(nc6);
   });
 });
+
+describe('findNodeByFen', () => {
+  // Plain nodes with the fields the lookup reads.
+  const node = (id, fen, children = [], mainChildId = children[0]?.id ?? null) => ({ id, fen, children, mainChildId });
+
+  it('finds the shallowest node whose position matches, ignoring move counters', async () => {
+    const { findNodeByFen } = await import('../src/tree.js');
+    const deep = node('d', 'x w - - 0 3');
+    const main = node('m', 'b w - - 0 2', [deep]);
+    const side = node('s', 'b w - - 1 1');
+    const root = node('r', 'a w - - 0 1', [main, side]);
+    expect(findNodeByFen(root, 'b w - - 5 9')?.id).toBe('m');
+    expect(findNodeByFen(root, 'x w - - 0 1')?.id).toBe('d');
+    expect(findNodeByFen(root, 'zzz w - - 0 1')).toBeNull();
+  });
+});

@@ -30,7 +30,8 @@ import '@fontsource/geist-sans/500.css';
 import '@fontsource/geist-sans/600.css';
 import '@fontsource/geist-sans/700.css';
 import { EvalPanel } from './eval/panel.js';
-import { fetchLichessAccount, fetchLichessGames, fetchPlayerSuggestions, LichessError } from './eval/lichess.js';
+import { fetchGamePgn, fetchLichessAccount, fetchLichessGames, fetchPlayerSuggestions, LichessError } from './eval/lichess.js';
+import { readGameLink } from './eval/game-list.js';
 import { createDialog, createDropdown } from './ui.js';
 import {
   buildPgn,
@@ -50,6 +51,7 @@ import {
   MoveTree,
   MOVE_GLYPHS,
   POSITION_GLYPHS,
+  findNodeByFen,
 } from './tree.js';
 
 const evalPanel = new EvalPanel();
@@ -554,6 +556,28 @@ function importFen(fen) {
   evalPanel.startEvaluationSession();
   refresh();
   return true;
+}
+
+// A game link from a Game Databases game list (see game-list.js) loads its game in
+// this tab, at the listed position. This tab was opened for that game, so replacing
+// the saved state is expected. The parameters are removed at once, so a reload does not
+// load the game again over the work done since.
+function openGameLink() {
+  const link = readGameLink(window.location.search);
+  if (!link) return;
+  history.replaceState(null, '', window.location.pathname);
+  fetchGamePgn({ source: link.source, id: link.id, token: evalPanel.settings.token })
+    .then((pgn) => {
+      if (!importPgn(pgn)) throw new Error('game PGN could not be read');
+      const node = findNodeByFen(tree.root, link.fen);
+      if (node) goto(node.id);
+    })
+    .catch((error) => {
+      console.warn('Game link failed:', error);
+      openImportDialog();
+      importError.textContent = 'Could not load the game.';
+      importError.hidden = false;
+    });
 }
 
 function importPgn(pgn, playerColor = null) {
@@ -1078,4 +1102,5 @@ initMovesSettings(moveLayout, (value) => {
   moveLayout = value;
   moveListView.render();
 });
+openGameLink();
 refresh();

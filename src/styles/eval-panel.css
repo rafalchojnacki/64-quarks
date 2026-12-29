@@ -664,6 +664,138 @@
   font-size: 12px;
 }
 
+/* The game count as a button: looks like the text, underlined on hover. */
+.eval-games-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  text-decoration: underline dotted;
+  text-underline-offset: 2px;
+}
+
+.eval-games-link:hover,
+.eval-games-link:focus-visible {
+  color: var(--text-main);
+  text-decoration-style: solid;
+}
+
+/* Example games after one move, opened from a games count. Attached to the body, so
+   it is positioned with fixed coordinates. */
+.eval-game-list {
+  position: fixed;
+  z-index: 60;
+  width: 320px;
+  max-height: min(420px, calc(100vh - 16px));
+  display: flex;
+  flex-direction: column;
+  background: var(--dropdown-solid);
+  border: 1px solid var(--glass-border);
+  border-radius: 8px;
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.3);
+  font-family: "Geist Sans", sans-serif;
+  color: var(--text-main);
+}
+
+.eval-game-list-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 6px 8px 10px;
+  border-bottom: 1px solid var(--glass-border);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.eval-game-list-close {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 5px;
+  background: none;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.eval-game-list-close:hover,
+.eval-game-list-close:focus-visible {
+  color: var(--text-main);
+  background: var(--hover-bg);
+}
+
+.eval-game-list-close-icon {
+  width: 12px;
+  height: 12px;
+  pointer-events: none;
+}
+
+.eval-game-list-body {
+  overflow-y: auto;
+  padding: 4px;
+}
+
+.eval-game-list-status {
+  margin: 8px;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.eval-game-row {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px 8px;
+  border-radius: 6px;
+  color: inherit;
+  text-decoration: none;
+  font-size: 12px;
+}
+
+.eval-game-row:hover,
+.eval-game-row:focus-visible {
+  background: var(--hover-bg);
+}
+
+.eval-game-row-top,
+.eval-game-row-bottom {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.eval-game-row-players {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.eval-game-row-result {
+  flex: none;
+  font-family: "Geist Mono", monospace;
+}
+
+.eval-game-row-bottom {
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.eval-game-row-icon {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  fill: none;
+}
+
 /* Two probability lines (peers, then masters) stacked in one column. */
 .eval-circles-pair {
   display: flex;

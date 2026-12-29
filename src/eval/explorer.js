@@ -1,4 +1,5 @@
-import { fetchMastersDatabase, fetchPeerDatabase, SPEEDS, ALL_SPEEDS } from './lichess.js';
+import { fetchMastersDatabase, fetchMastersGames, fetchPeerDatabase, fetchPeerGames, SPEEDS, ALL_SPEEDS } from './lichess.js';
+import { createGameList } from './game-list.js';
 import { createDropdown, el, segmentedGroup } from '../ui.js';
 import { formatGameCount, formatScore, lossBand, lossForLine, scoreToCp } from './format.js';
 import { applyUci, sideToMoveOfFen, uciToSan } from '../rules.js';
@@ -117,8 +118,54 @@ export function createExplorer({
     dropdowns: new Map(),
   };
 
+  // Example games after a move, from the database the view uses. `query` is the
+  // view's own query, so the list matches the numbers it was opened from.
+  function loadGameList({ fen, query }) {
+    const token = getSettings().token;
+    if (query.source === 'masters') {
+      return fetchMastersGames({ fen, years: query.years, token }).then((games) => games.top);
+    }
+    const speed = query.speed === 'all' ? ALL_SPEEDS : query.speed;
+    return fetchPeerGames({ fen, rating: query.rating, speed, years: query.years, token }).then((games) => games.recent);
+  }
+
+  const gameList = createGameList({ loadGames: loadGameList });
+
+  // What the view asks the database for: source, tempo, rating group and time range.
+  function currentQuery() {
+    return {
+      source: state.source,
+      speed: state.lichessSpeed,
+      rating: effectivePeerRating(),
+      range: { ...state.range },
+      years: explorerYears(state.range),
+    };
+  }
+
+  // Games count under a move's play rate. For a move it opens the example games after
+  // that move; the "other moves" row has no single move, so its count stays text.
+  function gamesCount(entry, view, text) {
+    const afterFen = entry.uci ? applyUci(view.fen, entry.uci) : null;
+    if (!afterFen) return el('span', 'eval-games-count', text);
+    const count = el('button', 'eval-games-count eval-games-link', text);
+    count.type = 'button';
+    count.title = 'Show games after this move';
+    count.setAttribute('aria-haspopup', 'dialog');
+    count.addEventListener('click', () => {
+      gameList.show(count, {
+        key: `${afterFen}|${JSON.stringify(view.query)}`,
+        heading: view.query.source === 'masters' ? 'Top games' : 'Recent games',
+        fen: afterFen,
+        query: view.query,
+        source: view.query.source,
+      });
+    });
+    return count;
+  }
+
   async function run() {
     const runId = nextRunId();
+    gameList.close();
     if (!getFen()) {
       state.view = { state: 'done', fen: null, moves: [], total: 0, source: state.source, errors: [] };
       refresh();
@@ -133,10 +180,10 @@ export function createExplorer({
     state.view = { state: 'loading', fen: getFen(), moves: [], total: 0, source: state.source, errors: [] };
     refresh();
     try {
-      const years = explorerYears(state.range);
-      const db = state.source === 'masters'
-        ? await fetchMastersDatabase({ fen: getFen(), years, token })
-        : await fetchPeerDatabase({ fen: getFen(), rating: effectivePeerRating(), speed: state.lichessSpeed === 'all' ? ALL_SPEEDS : state.lichessSpeed, years, token });
+      const query = currentQuery();
+      const db = query.source === 'masters'
+        ? await fetchMastersDatabase({ fen: getFen(), years: query.years, token })
+        : await fetchPeerDatabase({ fen: getFen(), rating: query.rating, speed: query.speed === 'all' ? ALL_SPEEDS : query.speed, years: query.years, token });
       if (!isCurrent(runId)) return;
       const moves = rankExplorerMoves(db.moves);
       if (!isCurrent(runId)) return;
@@ -144,7 +191,7 @@ export function createExplorer({
       const ucis = shown.map((entry) => entry.uci);
       const scoreKey = `${getSettings().quality}|${ucis.join(' ')}|${getFen()}`;
       const cachedScores = state.scores.get(scoreKey) ?? null;
-      state.view = { state: 'done', fen: getFen(), moves: shown, others, total: db.total, source: state.source, engineScores: cachedScores, errors: [] };
+      state.view = { state: 'done', fen: getFen(), moves: shown, others, total: db.total, source: state.source, query, engineScores: cachedScores, errors: [] };
       if (!getSettings().explorerScores) getEngine()?.cancel();
       else if (!cachedScores) scoreExplorer(runId, scoreKey, ucis);
     } catch (error) {
@@ -496,7 +543,7 @@ export function createExplorer({
       const circlesPair = el('div', 'eval-circles-pair');
       const games = entry.games;
       const gamesText = formatGameCount(games);
-      circlesPair.append(circlesWrap, el('span', 'eval-games-count', gamesText));
+      circlesPair.append(circlesWrap, gamesCount(entry, view, gamesText));
 
       const scoreWrap = el('span', 'eval-score-wrap');
       const scoreEntry = view.engineScores?.get(uci);
@@ -555,6 +602,7 @@ export function createExplorer({
     },
     // Drops the current view (e.g. when analysis is turned off).
     clear() {
+      gameList.close();
       state.view = null;
     },
   };

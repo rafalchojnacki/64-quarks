@@ -172,3 +172,41 @@ describe('createLichessClient', () => {
     expect(fakeFetch).toHaveBeenCalledTimes(2);
   });
 });
+
+describe('game list queries and game PGN', () => {
+  const emptyExplorer = { white: 0, draws: 0, black: 0, moves: [], topGames: [], recentGames: [] };
+  const fen = 'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq e3 0 1';
+
+  it('asks for recent games only, without the move table, for Lichess', async () => {
+    const calls = [];
+    const client = createLichessClient({ fetch: async (url) => { calls.push(String(url)); return { ok: true, status: 200, json: async () => emptyExplorer }; } });
+    const games = await client.fetchPeerGames({ fen, rating: 1500, speed: 'blitz', token: 't' });
+    expect(calls[0]).toContain('recentGames=8');
+    expect(calls[0]).toContain('topGames=0');
+    expect(calls[0]).toContain('moves=0');
+    expect(games).toEqual({ top: [], recent: [] });
+  });
+
+  it('asks Masters for its top 10 games', async () => {
+    const calls = [];
+    const client = createLichessClient({ fetch: async (url) => { calls.push(String(url)); return { ok: true, status: 200, json: async () => emptyExplorer }; } });
+    await client.fetchMastersGames({ fen, token: '' });
+    expect(calls[0]).toContain('topGames=10');
+    expect(calls[0]).not.toContain('recentGames');
+  });
+
+  it('fetches a Lichess game PGN without a token and refuses a malformed id', async () => {
+    const calls = [];
+    const client = createLichessClient({ fetch: async (url, init) => { calls.push({ url: String(url), init }); return { ok: true, status: 200, text: async () => '1. e4 *' }; } });
+    expect(await client.fetchGamePgn({ source: 'lichess', id: 'AbCd1234' })).toBe('1. e4 *');
+    expect(calls[0].url).toBe('https://lichess.org/game/export/AbCd1234');
+    expect(calls[0].init.headers).toEqual({});
+    await expect(client.fetchGamePgn({ source: 'lichess', id: '../../x' })).rejects.toThrow(LichessError);
+  });
+
+  it('labels a rating group by its range', async () => {
+    const { ratingGroupLabel } = await import('../src/eval/lichess.js');
+    expect(ratingGroupLabel(2050)).toBe('2000-2199');
+    expect(ratingGroupLabel(2600)).toBe('2500+');
+  });
+});

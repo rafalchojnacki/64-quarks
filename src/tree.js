@@ -259,3 +259,23 @@ export class MoveTree {
     walk(this.root);
   }
 }
+
+// The position part of a FEN (board, side, castling, en passant), without the move counters.
+export function positionKey(fen) {
+  return String(fen).split(/\s+/).slice(0, 4).join(' ');
+}
+
+// The shallowest node whose position matches `fen` (move counters ignored), searching
+// breadth-first with the main line first at each step. Null when no node matches.
+export function findNodeByFen(root, fen) {
+  const key = positionKey(fen);
+  const queue = [root];
+  for (let i = 0; i < queue.length; i += 1) {
+    const node = queue[i];
+    if (positionKey(node.fen) === key) return node;
+    const main = node.children.find((child) => child.id === node.mainChildId);
+    if (main) queue.push(main);
+    for (const child of node.children) if (child !== main) queue.push(child);
+  }
+  return null;
+}

@@ -54,6 +54,13 @@ export function ratingGroup(rating) {
   return RATING_GROUPS.filter((group) => group <= rating).at(-1);
 }
 
+// Label of the rating group that contains `rating`, e.g. "2000-2199" or "2500+".
+export function ratingGroupLabel(rating) {
+  const group = ratingGroup(rating);
+  const next = RATING_GROUPS[RATING_GROUPS.indexOf(group) + 1];
+  return next === undefined ? `${group}+` : `${group}-${next - 1}`;
+}
+
 // Speed used when the game's time control is unknown.
 export const FALLBACK_SPEED = 'blitz';
 
@@ -97,12 +104,20 @@ function normalize(data) {
     moves,
     opening: data.opening ?? null,
     counts: { white: data.white ?? 0, draws: data.draws ?? 0, black: data.black ?? 0 },
+    // Example games. Only the game-list queries ask for these.
+    games: { top: data.topGames ?? [], recent: data.recentGames ?? [] },
   };
 }
 
 function authHeaders(token) {
   return { Accept: 'application/json', Authorization: `Bearer ${token}` };
 }
+
+// Query limits for the game list of a position: no move table, and the most
+// games each database returns. Lichess caps recent games at 8 (fewer when banned
+// users are dropped); Masters has no recent list, so its top games (max 15) are used.
+const LICHESS_GAME_LIST = { moves: 0, topGames: 0, recentGames: 8 };
+const MASTERS_GAME_LIST = { moves: 0, topGames: 10 };
 
 // Adds the time range to an explorer request. `years` is { from, to } (either end
 // may be null, meaning open) or null for all games. The peer database takes
@@ -317,12 +332,13 @@ export function createLichessClient({ fetch = globalThis.fetch, now = Date.now, 
   // derived from the game's PGN TimeControl (see gameSpeed/speedForTimeControl)
   // and defaults to blitz when it is missing or not a clock time control.
   // Needs a token.
-  function fetchPeerDatabase({ fen, rating, speed, years = null, token }) {
+  function fetchPeerDatabase({ fen, rating, speed, years = null, token, limits = null }) {
     const params = addYears(new URLSearchParams({
       variant: 'standard',
       fen,
       ratings: String(ratingGroup(rating)),
       speeds: speed,
+      ...limits,
     }), years, true);
     return getExplorer(`${LICHESS_URL}?${params}`, token, true);
   }
@@ -330,9 +346,44 @@ export function createLichessClient({ fetch = globalThis.fetch, now = Date.now, 
   // Masters database (all recorded classical games between strong players). It is
   // not filtered by speed or rating: every game in it is classical, so the time
   // control is effectively fixed to classical. Needs a token.
-  function fetchMastersDatabase({ fen, years = null, token }) {
-    const params = addYears(new URLSearchParams({ fen }), years, false);
+  function fetchMastersDatabase({ fen, years = null, token, limits = null }) {
+    const params = addYears(new URLSearchParams({ fen, ...limits }), years, false);
     return getExplorer(`${MASTERS_URL}?${params}`, token, false);
+  }
+
+  // Example games after a position for the Lichess database, newest first.
+  // Resolves with { top, recent } arrays of game objects.
+  function fetchPeerGames(query) {
+    return fetchPeerDatabase({ ...query, limits: LICHESS_GAME_LIST }).then((data) => data.games);
+  }
+
+  // Top games of the Masters database after a position. Resolves with { top, recent: [] }.
+  function fetchMastersGames(query) {
+    return fetchMastersDatabase({ ...query, limits: MASTERS_GAME_LIST }).then((data) => data.games);
+  }
+
+  // PGN of one game from the Lichess or Masters database. `id` must be an 8-character
+  // game id (the only shape either site issues), so it cannot change the URL's path.
+  // Resolves with the PGN text.
+  function fetchGamePgn({ source, id, token = '' }) {
+    if (!/^[A-Za-z0-9]{8}$/.test(id)) return Promise.reject(new LichessError('invalid game id'));
+    const url = source === 'masters'
+      ? `${MASTERS_URL}/pgn/${id}`
+      : `https://lichess.org/game/export/${id}`;
+    return enqueue(async () => {
+      if (token) assertTokenOrigin(url);
+      let response;
+      try {
+        response = await fetch(url, { headers: token ? authHeaders(token) : {} });
+      } catch {
+        throw new LichessError('network error, try again');
+      }
+      if (response.status === 404) throw new LichessError('game not found');
+      if (response.status === 401 || response.status === 403) throw new LichessError('Lichess rejected the API token');
+      if (response.status === 429) throw new LichessError('rate limited, try again later');
+      if (!response.ok) throw new LichessError('Lichess is not responding right now, try again later');
+      return response.text();
+    });
   }
 
   function fetchTablebase(input) {
@@ -369,6 +420,9 @@ export function createLichessClient({ fetch = globalThis.fetch, now = Date.now, 
     fetchLichessRatings,
     fetchPeerDatabase,
     fetchMastersDatabase,
+    fetchPeerGames,
+    fetchMastersGames,
+    fetchGamePgn,
     fetchTablebase,
   };
 }
@@ -388,6 +442,9 @@ export const {
   fetchLichessRatings,
   fetchPeerDatabase,
   fetchMastersDatabase,
+  fetchPeerGames,
+  fetchMastersGames,
+  fetchGamePgn,
   fetchTablebase,
 } = lichess;
 
