@@ -74,7 +74,8 @@
 }
 
 .eval-continuation-eval {
-  min-height: 17px;
+  min-height: 15px;
+  line-height: 1.25;
 }
 
 .eval-cont-move {
@@ -190,7 +191,7 @@
 .eval-skeleton-cont {
   display: block;
   width: 80%;
-  height: 17px;
+  height: 15px;
 }
 
 @keyframes eval-shimmer {

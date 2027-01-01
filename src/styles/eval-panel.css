@@ -424,8 +424,8 @@
   --eval-tint: var(--text-main);
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  padding: 6px 8px;
+  gap: 2px;
+  padding: 4px 8px;
   border-radius: 8px;
   background: color-mix(in srgb, var(--text-main) 4%, transparent);
 }
@@ -435,7 +435,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  min-height: 24px;
+  min-height: 20px;
   font-size: 14px;
   color: var(--text-main);
 }
