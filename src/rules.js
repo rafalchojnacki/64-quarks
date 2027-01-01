@@ -32,6 +32,36 @@ export function fenOf(pos) {
   return makeFen(pos.toSetup());
 }
 
+// For a FEN where en passant capture is possible, the position before the double pawn
+// push that created the en passant square, and that push as a move record ({ from, to,
+// san, color, moveNumber, ... }). Null when en passant is not possible, or the push
+// cannot be rebuilt from the position.
+export function enPassantPrecedingMove(fen) {
+  const pos = positionFromFen(fen.trim());
+  if (!pos) return null;
+  // toSetup() keeps the en passant square only when a pawn can legally capture on it.
+  const setup = pos.toSetup();
+  if (setup.epSquare === undefined) return null;
+  // The side to move can capture, so the pawn that pushed belongs to the other side.
+  const mover = pos.turn === 'white' ? 'black' : 'white';
+  const step = mover === 'white' ? 8 : -8;
+  const to = setup.epSquare + step;
+  const from = setup.epSquare - step;
+  const pawn = setup.board.take(to);
+  if (!pawn || pawn.role !== 'pawn' || pawn.color !== mover || setup.board.get(from)) return null;
+  setup.board.set(from, pawn);
+  setup.turn = mover;
+  setup.epSquare = undefined;
+  setup.halfmoves = 0;
+  // The full move counter goes up after Black's move, so only a Black push lowers it.
+  setup.fullmoves = mover === 'white' ? pos.fullmoves : Math.max(1, pos.fullmoves - 1);
+  const previous = Chess.fromSetup(setup);
+  if (!previous.isOk) return null;
+  const previousFen = fenOf(previous.value);
+  const move = playLegal(previous.value, { from: makeSquare(from), to: makeSquare(to) });
+  return move ? { fen: previousFen, move } : null;
+}
+
 // 'w' or 'b' for the side to move.
 export function sideToMove(pos) {
   return pos.turn === 'white' ? 'w' : 'b';

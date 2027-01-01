@@ -9,6 +9,7 @@ import { createBoardEditor } from './board-editor.js';
 import { createLichessGames } from './lichess-games.js';
 import { Chessground } from '@lichess-org/chessground';
 import {
+  enPassantPrecedingMove,
   fenOf,
   isCheck as positionInCheck,
   isGameOver as isGameOverPosition,
@@ -549,8 +550,30 @@ function importFen(fen) {
   currentFen = trimmed;
   game = parsed;
   flipped = color === 'b';
-  tree.reset(trimmed);
-  currentNodeId = tree.root.id;
+  // With en passant possible, the double pawn push that allowed it is shown as the last
+  // move: the tree starts before the push and the imported position follows it.
+  const preceding = enPassantPrecedingMove(trimmed);
+  if (preceding) {
+    tree.reset(preceding.fen);
+    const entry = tree.addChild(tree.root, {
+      fen: trimmed,
+      san: preceding.move.san,
+      from: preceding.move.from,
+      to: preceding.move.to,
+      promotion: null,
+      moveNumber: preceding.move.moveNumber,
+      color: preceding.move.color,
+      moveGlyph: null,
+      positionGlyph: null,
+      engineEval: null,
+      comment: '',
+    });
+    tree.reindex();
+    currentNodeId = entry.id;
+  } else {
+    tree.reset(trimmed);
+    currentNodeId = tree.root.id;
+  }
   moveListView.resetScroll();
   resetMoveSelection();
   evalPanel.startEvaluationSession();

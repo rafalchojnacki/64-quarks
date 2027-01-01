@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   boardGrid,
+  enPassantPrecedingMove,
   fenOf,
   isCheck,
   isGameOver,
@@ -175,5 +176,27 @@ describe('boardGrid', () => {
     expect(grid[1]).toEqual(Array(8).fill('bP'));
     expect(grid[2]).toEqual(Array(8).fill(null));
     expect(grid[7]).toEqual(['wR', 'wN', 'wB', 'wQ', 'wK', 'wB', 'wN', 'wR']);
+  });
+});
+
+describe('enPassantPrecedingMove', () => {
+  it('returns the double push behind an en passant square (Black to move)', () => {
+    const fen = 'rnbqkbnr/pppp1ppp/8/8/3Pp3/8/PPP1PPPP/RNBQKBNR b KQkq d3 0 3';
+    const result = enPassantPrecedingMove(fen);
+    expect(result.move).toMatchObject({ from: 'd2', to: 'd4', san: 'd4', color: 'w', moveNumber: 3 });
+    expect(result.fen).toBe('rnbqkbnr/pppp1ppp/8/8/4p3/8/PPPPPPPP/RNBQKBNR w KQkq - 0 3');
+  });
+
+  it('returns the double push behind an en passant square (White to move)', () => {
+    const fen = 'rnbqkbnr/ppp1pppp/8/3pP3/8/8/PPPP1PPP/RNBQKBNR w KQkq d6 0 2';
+    const result = enPassantPrecedingMove(fen);
+    expect(result.move).toMatchObject({ from: 'd7', to: 'd5', san: 'd5', color: 'b', moveNumber: 1 });
+    expect(result.fen).toBe('rnbqkbnr/pppppppp/8/4P3/8/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1');
+  });
+
+  it('returns null when no en passant capture is possible', () => {
+    expect(enPassantPrecedingMove(START)).toBeNull();
+    expect(enPassantPrecedingMove('rnbqkbnr/pppp1ppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq e3 0 1')).toBeNull();
+    expect(enPassantPrecedingMove('rnbqkbnr/ppp1p1pp/8/3pPp2/8/8/PPP2PPP/RNBQKBNR w KQkq - 0 3')).toBeNull();
   });
 });
