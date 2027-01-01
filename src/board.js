@@ -1,9 +1,10 @@
 // Board helpers around chessground: coordinate labels, the player strips (captured pieces,
-// material difference and clocks), and the arrow tails that chessground's SVG lines do not draw.
+// material difference, castling rights and clocks), and the arrow tails that chessground's SVG lines do not draw.
 // Elements and the clock lookup are passed in, so the pure helpers can be tested without a DOM.
 import { formatClockDisplay } from './pgn.js';
 import { valueOfCounts, materialOf } from './material.js';
-import { piecesOf, positionFromFen } from './rules.js';
+import { castlingRightsOf, piecesOf, positionFromFen } from './rules.js';
+import { attachTip } from './eval/tooltip.js';
 
 export const FILES = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'];
 export const RANKS = ['8', '7', '6', '5', '4', '3', '2', '1'];
@@ -150,7 +151,25 @@ export function createBoardView({ elements }) {
   }
   observeArrows();
 
-  function renderPlayerStrip(strip, side, surplus, turn, clock) {
+  // One chip per wing: O-O (kingside) and O-O-O (queenside). Filled while the right is held,
+  // dashed and struck through once it is lost. Hovering shows the same text in the tooltip.
+  function renderCastling(container, side, rights) {
+    const name = side === 'w' ? 'White' : 'Black';
+    const chips = [
+      ['K', 'O-O', 'kingside'],
+      ['Q', 'O-O-O', 'queenside'],
+    ].map(([key, label, wing]) => {
+      const held = rights[side][key];
+      const chip = document.createElement('span');
+      chip.className = `strip-castle ${held ? 'is-on' : 'is-off'}`;
+      chip.textContent = label;
+      attachTip(chip, [held ? `${name} can castle ${wing}` : `${name} has lost ${wing} castling`]);
+      return chip;
+    });
+    container.replaceChildren(...chips);
+  }
+
+  function renderPlayerStrip(strip, side, surplus, turn, clock, rights) {
     const opponent = side === 'w' ? 'b' : 'w';
     const items = [];
     for (const type of CAPTURE_ORDER) {
@@ -170,6 +189,9 @@ export function createBoardView({ elements }) {
     }
     strip.el.querySelector('.strip-captures').replaceChildren(...items);
 
+    const castlingEl = strip.el.querySelector('.strip-castling');
+    if (castlingEl) renderCastling(castlingEl, side, rights);
+
     const clockEl = strip.el.querySelector('.strip-clock');
     clockEl.textContent = formatClockDisplay(clock);
     clockEl.hidden = clock === null;
@@ -182,10 +204,11 @@ export function createBoardView({ elements }) {
     mainEl?.classList.toggle('strips-off', !showStrips);
     if (!showStrips) return;
     const surplus = surplusOf(fen);
+    const rights = castlingRightsOf(fen);
     const bottomSide = orientation === 'white' ? 'w' : 'b';
     const topSide = bottomSide === 'w' ? 'b' : 'w';
-    renderPlayerStrip(strips.top, topSide, surplus, turn, clockOf(topSide));
-    renderPlayerStrip(strips.bottom, bottomSide, surplus, turn, clockOf(bottomSide));
+    renderPlayerStrip(strips.top, topSide, surplus, turn, clockOf(topSide), rights);
+    renderPlayerStrip(strips.bottom, bottomSide, surplus, turn, clockOf(bottomSide), rights);
   }
 
   return {

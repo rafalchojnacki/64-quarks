@@ -1,5 +1,6 @@
+// @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
-import { ARROW_BRUSH_NAMES, engineArrowShapes, surplusOf } from '../src/board.js';
+import { ARROW_BRUSH_NAMES, createBoardView, engineArrowShapes, surplusOf } from '../src/board.js';
 
 describe('engineArrowShapes', () => {
   it('draws the best line black and the others grey, from the first move of each pv', () => {
@@ -42,5 +43,54 @@ describe('surplusOf', () => {
     // White has an extra queen and eight pawns; Black has an extra knight.
     const fen = '4k3/8/8/8/8/3n4/PPPPPPPP/3QK3 w - - 0 1';
     expect(surplusOf(fen)).toEqual({ w: { q: 1, p: 8 }, b: { n: 1 } });
+  });
+});
+
+describe('castling chips in the player strips', () => {
+  function buildView() {
+    const strip = () => {
+      const el = document.createElement('div');
+      el.className = 'player-strip';
+      el.innerHTML =
+        '<div class="strip-captures"></div><div class="strip-castling"></div><span class="strip-clock" hidden></span>';
+      return el;
+    };
+    const stripTop = strip();
+    const stripBottom = strip();
+    const board = document.createElement('div');
+    const view = createBoardView({ elements: { board, stripTop, stripBottom } });
+    const chips = (el) => [...el.querySelectorAll('.strip-castle')].map((c) => [c.textContent, c.className]);
+    return { view, stripTop, stripBottom, chips };
+  }
+
+  it('shows each side its own wings, held or lost, with the bottom strip as the viewer side', () => {
+    const { view, stripTop, stripBottom, chips } = buildView();
+    view.renderPlayerStrips({
+      turn: 'w',
+      orientation: 'white',
+      fen: 'r3k2r/8/8/8/8/8/8/R3K2R w Kq - 0 1',
+      showStrips: true,
+      clockOf: () => null,
+    });
+    expect(chips(stripBottom.querySelector('.strip-castling'))).toEqual([
+      ['O-O', 'strip-castle is-on'],
+      ['O-O-O', 'strip-castle is-off'],
+    ]);
+    expect(chips(stripTop.querySelector('.strip-castling'))).toEqual([
+      ['O-O', 'strip-castle is-off'],
+      ['O-O-O', 'strip-castle is-on'],
+    ]);
+    view.destroy();
+  });
+
+  it('replaces the chips on re-render rather than adding to them', () => {
+    const { view, stripBottom } = buildView();
+    const args = { turn: 'w', orientation: 'white', showStrips: true, clockOf: () => null };
+    view.renderPlayerStrips({ ...args, fen: 'r3k2r/8/8/8/8/8/8/R3K2R w KQkq - 0 1' });
+    view.renderPlayerStrips({ ...args, fen: 'r3k2r/8/8/8/8/8/8/R3K2R w - - 0 1' });
+    const chips = stripBottom.querySelectorAll('.strip-castle');
+    expect(chips).toHaveLength(2);
+    expect([...chips].every((c) => c.classList.contains('is-off'))).toBe(true);
+    view.destroy();
   });
 });

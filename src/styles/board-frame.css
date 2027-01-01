@@ -153,6 +153,41 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* Castling rights, pushed right next to the clock. Held rights get a subtle fill;
+   lost ones are dimmed and struck through. No borders. */
+.strip-castling {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: auto;
+}
+
+.strip-castling:empty {
+  display: none;
+}
+
+.strip-castle {
+  flex: none;
+  padding: 3px 8px;
+  border-radius: 4px;
+  font-size: 11px;
+  line-height: 14px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.strip-castle.is-on {
+  color: var(--text-main);
+  background: var(--hover-bg);
+}
+
+.strip-castle.is-off {
+  color: var(--text-disabled);
+  background: var(--hover-bg);
+  text-decoration: line-through;
+}
+
 .strip-clock {
   flex: none;
   font-variant-numeric: tabular-nums;

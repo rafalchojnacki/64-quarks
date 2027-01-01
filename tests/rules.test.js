@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   boardGrid,
+  castlingRightsOf,
   enPassantPrecedingMove,
   fenOf,
   isCheck,
@@ -198,5 +199,31 @@ describe('enPassantPrecedingMove', () => {
     expect(enPassantPrecedingMove(START)).toBeNull();
     expect(enPassantPrecedingMove('rnbqkbnr/pppp1ppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq e3 0 1')).toBeNull();
     expect(enPassantPrecedingMove('rnbqkbnr/ppp1p1pp/8/3pPp2/8/8/PPP2PPP/RNBQKBNR w KQkq - 0 3')).toBeNull();
+  });
+});
+
+describe('castlingRightsOf', () => {
+  it('reads all four rights from the starting position', () => {
+    expect(castlingRightsOf(START)).toEqual({ w: { K: true, Q: true }, b: { K: true, Q: true } });
+  });
+
+  it('reads each side and wing separately', () => {
+    expect(castlingRightsOf('r3k2r/8/8/8/8/8/8/R3K2R w Kq - 0 1')).toEqual({
+      w: { K: true, Q: false },
+      b: { K: false, Q: true },
+    });
+  });
+
+  it('drops a right the FEN lists when its rook is not on the home square', () => {
+    expect(castlingRightsOf('r3k2r/8/8/8/8/8/8/R3K3 w KQkq - 0 1')).toEqual({
+      w: { K: false, Q: true },
+      b: { K: true, Q: true },
+    });
+  });
+
+  it('returns all false for a FEN with no rights or an invalid FEN', () => {
+    const none = { w: { K: false, Q: false }, b: { K: false, Q: false } };
+    expect(castlingRightsOf('r3k2r/8/8/8/8/8/8/R3K2R w - - 0 1')).toEqual(none);
+    expect(castlingRightsOf('not a fen')).toEqual(none);
   });
 });

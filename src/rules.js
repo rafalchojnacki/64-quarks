@@ -220,6 +220,24 @@ export function uciLineParts(fen, uciMoves, maxPlies = 10) {
   return parts;
 }
 
+// Castling rights still held in a FEN, as { w: { K, Q }, b: { K, Q } } with K = kingside
+// and Q = queenside. chessops drops a right whose king or rook is not on its home square,
+// so a right the FEN lists but the board cannot support reads as false. All false for an
+// invalid FEN.
+export function castlingRightsOf(fen) {
+  const rights = { w: { K: false, Q: false }, b: { K: false, Q: false } };
+  const pos = positionFromFen(fen);
+  if (!pos) return rights;
+  for (const [color, side] of [
+    ['w', 'white'],
+    ['b', 'black'],
+  ]) {
+    rights[color].K = pos.castles.rook[side].h !== undefined;
+    rights[color].Q = pos.castles.rook[side].a !== undefined;
+  }
+  return rights;
+}
+
 // One-line material summary of a FEN, e.g. "Material: White +5.00 (...)".
 export function materialSummary(fen) {
   const pos = positionFromFen(fen);
