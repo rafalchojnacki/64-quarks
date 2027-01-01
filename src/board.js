@@ -49,19 +49,31 @@ export function engineArrowShapes(lines) {
   });
 }
 
-// Per side, the piece types it has more of on the board than its opponent, as
-// { type: count }. Counted from the position, so promotions, en passant and
-// captures on any path are reflected without special cases. Keys are colours.
-export function surplusOf(fen) {
+const START_COUNTS = { q: 1, r: 2, b: 2, n: 2, p: 8 };
+
+// Per capturing side, the opponent pieces it has captured, as { type: count }.
+// Every opponent piece missing from the board counts, not just the material
+// difference. The position alone cannot tell promotions from captures, so each
+// extra non-pawn piece on a side is taken to be a promoted pawn, and that pawn
+// is not counted as captured. A promoted piece that was later captured is
+// counted as a missing piece of its promoted type's starting count, or not at all.
+// Keys are the capturing colour.
+export function capturedOf(fen) {
   const pos = positionFromFen(fen);
   const { counts } = materialOf(pos ? piecesOf(pos) : []);
-  const surplus = { w: {}, b: {} };
-  for (const type of CAPTURE_ORDER) {
-    const diff = counts.w[type] - counts.b[type];
-    if (diff > 0) surplus.w[type] = diff;
-    else if (diff < 0) surplus.b[type] = -diff;
+  const captured = { w: {}, b: {} };
+  for (const side of ['w', 'b']) {
+    const opponent = side === 'w' ? 'b' : 'w';
+    let promoted = 0;
+    for (const type of ['q', 'r', 'b', 'n']) {
+      const missing = START_COUNTS[type] - counts[opponent][type];
+      if (missing > 0) captured[side][type] = missing;
+      else promoted += -missing;
+    }
+    const pawnsMissing = START_COUNTS.p - counts[opponent].p - promoted;
+    if (pawnsMissing > 0) captured[side].p = pawnsMissing;
   }
-  return surplus;
+  return captured;
 }
 
 function span(text) {
@@ -169,18 +181,19 @@ export function createBoardView({ elements }) {
     container.replaceChildren(...chips);
   }
 
-  function renderPlayerStrip(strip, side, surplus, turn, clock, rights) {
+  function renderPlayerStrip(strip, side, captured, turn, clock, rights) {
     const opponent = side === 'w' ? 'b' : 'w';
     const items = [];
+    // The side's captures are opponent pieces, so the icons use the opponent's colour.
     for (const type of CAPTURE_ORDER) {
-      for (let i = 0; i < (surplus[side][type] || 0); i += 1) {
+      for (let i = 0; i < (captured[side][type] || 0); i += 1) {
         const icon = document.createElement('span');
         icon.className = 'strip-piece';
-        icon.style.backgroundImage = `var(--piece-${side}${type.toUpperCase()})`;
+        icon.style.backgroundImage = `var(--piece-${opponent}${type.toUpperCase()})`;
         items.push(icon);
       }
     }
-    const diff = valueOfCounts(surplus[side]) - valueOfCounts(surplus[opponent]);
+    const diff = valueOfCounts(captured[side]) - valueOfCounts(captured[opponent]);
     if (diff > 0) {
       const badge = document.createElement('span');
       badge.className = 'strip-diff';
@@ -203,12 +216,12 @@ export function createBoardView({ elements }) {
   function renderPlayerStrips({ turn, orientation, fen, showStrips, clockOf }) {
     mainEl?.classList.toggle('strips-off', !showStrips);
     if (!showStrips) return;
-    const surplus = surplusOf(fen);
+    const captured = capturedOf(fen);
     const rights = castlingRightsOf(fen);
     const bottomSide = orientation === 'white' ? 'w' : 'b';
     const topSide = bottomSide === 'w' ? 'b' : 'w';
-    renderPlayerStrip(strips.top, topSide, surplus, turn, clockOf(topSide), rights);
-    renderPlayerStrip(strips.bottom, bottomSide, surplus, turn, clockOf(bottomSide), rights);
+    renderPlayerStrip(strips.top, topSide, captured, turn, clockOf(topSide), rights);
+    renderPlayerStrip(strips.bottom, bottomSide, captured, turn, clockOf(bottomSide), rights);
   }
 
   return {

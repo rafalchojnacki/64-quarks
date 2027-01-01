@@ -21,7 +21,7 @@ export function materialOf(pieces) {
 }
 
 // Value of one side's counts, e.g. { q: 1, p: 2 } -> 11. Types missing from
-// `counts` count as zero, so a surplus object can be passed directly.
+// `counts` count as zero, so a per-side captures object can be passed directly.
 export function valueOfCounts(counts) {
   return Object.entries(PIECE_VALUES).reduce((sum, [type, value]) => sum + value * (counts[type] || 0), 0);
 }

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
-import { ARROW_BRUSH_NAMES, createBoardView, engineArrowShapes, surplusOf } from '../src/board.js';
+import { ARROW_BRUSH_NAMES, createBoardView, engineArrowShapes, capturedOf } from '../src/board.js';
 
 describe('engineArrowShapes', () => {
   it('draws the best line black and the others grey, from the first move of each pv', () => {
@@ -34,15 +34,30 @@ describe('ARROW_BRUSH_NAMES', () => {
   });
 });
 
-describe('surplusOf', () => {
+describe('capturedOf', () => {
   it('is empty for the starting position', () => {
-    expect(surplusOf('rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1')).toEqual({ w: {}, b: {} });
+    expect(capturedOf('rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1')).toEqual({ w: {}, b: {} });
   });
 
-  it('lists the pieces each side has more of than its opponent', () => {
-    // White has an extra queen and eight pawns; Black has an extra knight.
+  it('lists every opponent piece missing from the board, not just the material difference', () => {
+    // Black has lost its queen, both rooks, both bishops, one knight and all eight pawns.
+    // White has lost both rooks, both bishops and both knights.
     const fen = '4k3/8/8/8/8/3n4/PPPPPPPP/3QK3 w - - 0 1';
-    expect(surplusOf(fen)).toEqual({ w: { q: 1, p: 8 }, b: { n: 1 } });
+    expect(capturedOf(fen)).toEqual({
+      w: { q: 1, r: 2, b: 2, n: 1, p: 8 },
+      b: { r: 2, b: 2, n: 2 },
+    });
+  });
+
+  it('counts a promoted piece as a promoted pawn, not as a capture', () => {
+    // White has promoted one pawn to a queen (two queens, six pawns). Black has lost
+    // its queen, one rook, and all its pawns. White has lost two rooks, two bishops,
+    // two knights and one pawn.
+    const fen = '4k3/8/8/8/8/8/PPPPPP2/QQ2K2r w - - 0 1';
+    expect(capturedOf(fen)).toEqual({
+      w: { q: 1, r: 1, b: 2, n: 2, p: 8 },
+      b: { r: 2, b: 2, n: 2, p: 1 },
+    });
   });
 });
 
