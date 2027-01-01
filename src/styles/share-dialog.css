@@ -17,6 +17,7 @@
 
 .share-dialog-panel {
   width: min(100%, 820px);
+  position: relative;
   padding: 18px;
   color: var(--text-main);
   background: var(--glass-bg-strong);
@@ -31,9 +32,12 @@
 
 .share-dialog-panel h2 {
   margin: 0;
-  padding-top: 24px;
-  padding-bottom: 8px;
   font-size: 16px;
+}
+
+/* Extra space between the title and the first section. */
+.share-dialog-panel h2 + .share-section-title {
+  margin-top: 24px;
 }
 
 .share-row {
@@ -237,25 +241,4 @@
   cursor: pointer;
 }
 
-.share-dialog-actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: 8px;
-  margin-top: 18px;
-}
-
-.share-dialog-actions button {
-  padding: 7px 11px;
-  color: var(--text-main);
-  font: inherit;
-  font-size: 13px;
-  background: transparent;
-  border: 1px solid var(--glass-border);
-  border-radius: 7px;
-  cursor: pointer;
-}
-
-.share-dialog-actions button:hover {
-  background: var(--hover-bg);
-}
 
