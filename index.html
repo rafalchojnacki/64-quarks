@@ -462,6 +462,9 @@
     </div>
     <div id="share-dialog" class="share-dialog" role="dialog" aria-modal="true" aria-labelledby="share-dialog-title" hidden>
       <div class="share-dialog-panel">
+        <button id="share-close" type="button" class="import-dialog-close" aria-label="Close">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M6 6l12 12M18 6L6 18" /></svg>
+        </button>
         <h2 id="share-dialog-title">Share</h2>
         <div class="share-section-title">Position (FEN)</div>
         <div class="share-row">
@@ -490,9 +493,6 @@
         <div class="share-options">
           <label class="share-option"><input id="share-pgn-variations" type="checkbox" checked /> <span>Include variations</span></label>
           <label class="share-option"><input id="share-pgn-annotations" type="checkbox" checked /> <span>Include annotations</span></label>
-        </div>
-        <div class="share-dialog-actions">
-          <button id="share-close" type="button">Close</button>
         </div>
       </div>
     </div>
