@@ -125,7 +125,7 @@
                         <div class="settings-item">
                           <span class="settings-item-label">
                             <span class="settings-item-title">Lichess token</span>
-                            <span class="settings-item-desc">Needed for the games database, connected-account peer ratings, and importing your games in the Import dialog. Not affiliated with Lichess. <br /><a href="https://lichess.org/account/oauth/token/create?scopes[]=study:read&scopes[]=study:write" target="_blank" rel="noopener noreferrer">Get your token</a></span>
+                            <span class="settings-item-desc">Needed for the games database, connected-account peer ratings, and importing your games in the Import dialog. Not affiliated with Lichess. <br /><a href="https://lichess.org/account/oauth/token/create?scopes[]=study:read&scopes[]=study:write&scopes[]=challenge:write&scopes[]=bot:play&scopes[]=board:play" target="_blank" rel="noopener noreferrer">Get your token</a></span>
                           </span>
                           <div class="eval-token-control">
                             <div class="eval-token-row">
@@ -353,6 +353,9 @@
                     </button>
                   </div>
                   <div class="nav-buttons panel-action-buttons" role="group" aria-label="Position actions">
+                    <button id="play-position-btn" type="button" title="Play against the computer from this position" aria-label="Play against the computer from this position" aria-haspopup="dialog">
+                      <svg viewBox="0 0 24 24" aria-hidden="true"><defs><mask id="play-pawn-mask" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24"><rect width="24" height="24" fill="#fff" /><g fill="#000" stroke="#000" stroke-width="2.6" stroke-linejoin="round"><circle cx="8" cy="7.5" r="2.5" /><path d="M6 12h4l-.6 2c1.5.6 2.6 1.6 2.6 3H4c0-1.4 1.1-2.4 2.6-3z" /><rect x="3" y="17.5" width="10" height="2.5" rx=".5" /></g></mask></defs><g transform="translate(0 1)"><g mask="url(#play-pawn-mask)"><g transform="translate(6 -3)" fill="currentColor"><circle cx="8" cy="7.5" r="2.5" /><path d="M6 12h4l-.6 2c1.5.6 2.6 1.6 2.6 3H4c0-1.4 1.1-2.4 2.6-3z" /><rect x="3" y="17.5" width="10" height="2.5" rx=".5" /></g></g><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><circle cx="8" cy="7.5" r="2.5" /><path d="M6 12h4l-.6 2c1.5.6 2.6 1.6 2.6 3H4c0-1.4 1.1-2.4 2.6-3z" /><rect x="3" y="17.5" width="10" height="2.5" rx=".5" /></g></g></svg>
+                    </button>
                     <button id="share-btn" type="button" title="Share position and game" aria-label="Share position and game" aria-haspopup="dialog">
                       <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="18" cy="5" r="3" fill="none" stroke="currentColor" stroke-width="2" /><circle cx="6" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="2" /><circle cx="18" cy="19" r="3" fill="none" stroke="currentColor" stroke-width="2" /><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M8.59 13.51l6.83 3.98M15.41 6.51l-6.82 3.98" /></svg>
                     </button>
@@ -495,6 +498,36 @@
         <div class="share-options">
           <label class="share-option"><input id="share-pgn-variations" type="checkbox" checked /> <span>Include variations</span></label>
           <label class="share-option"><input id="share-pgn-annotations" type="checkbox" checked /> <span>Include annotations</span></label>
+        </div>
+      </div>
+    </div>
+    <div id="play-dialog" class="share-dialog play-dialog" role="dialog" aria-modal="true" aria-labelledby="play-dialog-title" hidden>
+      <div class="share-dialog-panel">
+        <button id="play-close" type="button" class="import-dialog-close" aria-label="Close">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M6 6l12 12M18 6L6 18" /></svg>
+        </button>
+        <h2 id="play-dialog-title">Play against the computer</h2>
+        <p id="play-info" class="play-info">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" /></svg>
+          <span>Opens in a new tab.</span>
+        </p>
+        <div id="play-platform" class="play-cards" role="group" aria-label="Platform"></div>
+        <div class="share-section-title">Play as</div>
+        <div id="play-side" class="eval-seg play-seg play-side" role="group" aria-label="Play as"></div>
+        <div class="share-section-title">Difficulty</div>
+        <div class="play-difficulty">
+          <p id="play-lichess-note" class="play-note">A strong chess engine at maximum level.</p>
+          <div id="play-maia" class="eval-dropdown play-maia-dd">
+            <button id="play-maia-btn" type="button" class="eval-dd-btn" aria-haspopup="listbox" aria-expanded="false" aria-label="Maia3 rating">
+              <span id="play-maia-label">1100</span>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M6 9l6 6 6-6" /></svg>
+            </button>
+            <ul id="play-maia-list" class="eval-dd-list" role="listbox" aria-label="Maia3 rating" hidden></ul>
+          </div>
+        </div>
+        <p id="play-error" class="play-error" role="alert" hidden></p>
+        <div class="play-actions">
+          <button id="play-start" type="button">Play</button>
         </div>
       </div>
     </div>

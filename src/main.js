@@ -7,6 +7,7 @@ import { createStatePersistence } from './persistence.js';
 import { byId } from './dom.js';
 import { createBoardEditor } from './board-editor.js';
 import { createLichessGames } from './lichess-games.js';
+import { createPlayDialog } from './play-dialog.js';
 import { Chessground } from '@lichess-org/chessground';
 import {
   enPassantPrecedingMove,
@@ -31,7 +32,7 @@ import '@fontsource/geist-sans/500.css';
 import '@fontsource/geist-sans/600.css';
 import '@fontsource/geist-sans/700.css';
 import { EvalPanel } from './eval/panel.js';
-import { fetchGamePgn, fetchLichessAccount, fetchLichessGames, fetchPlayerSuggestions, LichessError } from './eval/lichess.js';
+import { createAiChallenge, fetchGamePgn, fetchLichessAccount, fetchLichessGames, fetchPlayerSuggestions, LichessError } from './eval/lichess.js';
 import { readGameLink } from './eval/game-list.js';
 import { createDialog, createDropdown } from './ui.js';
 import {
@@ -672,6 +673,29 @@ createLichessGames({
   LichessError,
   formatTimeControl,
   onImportGame: (pgn, ownerColor) => importPgn(pgn, ownerColor),
+});
+
+createPlayDialog({
+  elements: {
+    button: byId('play-position-btn'),
+    dialog: byId('play-dialog'),
+    close: byId('play-close'),
+    platform: byId('play-platform'),
+    side: byId('play-side'),
+    lichessNote: byId('play-lichess-note'),
+    maiaWrap: byId('play-maia'),
+    maiaButton: byId('play-maia-btn'),
+    maiaLabel: byId('play-maia-label'),
+    maiaList: byId('play-maia-list'),
+    error: byId('play-error'),
+    start: byId('play-start'),
+  },
+  createDialog,
+  getFen: () => currentFen,
+  getToken: () => evalPanel.settings?.token || '',
+  createAiChallenge,
+  getPieceSet: () => themes.getPieceSet(),
+  baseUrl: import.meta.env.BASE_URL,
 });
 
 const boardEditor = createBoardEditor({

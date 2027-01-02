@@ -22,7 +22,9 @@ move tree, and see engine lines with human-likelihood data.
 The opening explorer and the account features need a Lichess API token. The
 token is stored in this browser's localStorage under its own key, separate from
 the other settings. Any script running on the page can read it. Use a personal
-token with no scopes, and revoke it on lichess.org when you no longer need it.
+token with the study:read, study:write, challenge:write, bot:play and board:play
+scopes (the Settings link creates one with them), and revoke it on lichess.org when
+you no longer need it. The last three scopes are for playing against the computer.
 
 ## Evaluation models
 

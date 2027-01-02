@@ -30,6 +30,8 @@ in. It describes the code as it is; `README.md` covers features and setup.
 | `board.js`         | Chessground helpers: coordinates, player strips, arrow tails. `createBoardView`.                                                                    |
 | `board-editor.js`  | Board setup dialog (`createBoardEditor`). Validates FENs before analysis.                                                                           |
 | `lichess-games.js` | Lichess game import dialog (`createLichessGames`). Uses `eval/lichess.js` for the API.                                                              |
+| `play-dialog.js`   | Play against the computer dialog: platform, side and difficulty. Opens Maia in a new tab, or starts a Lichess game through the API (`createPlayDialog`). |
+| `play-position.js` | Play options: platform and difficulty lists, the stored-choice normaliser, and the Maia play URL. Pure.                                                |
 | `move-list.js`     | Move list panel: columns, mixed and inline layouts, comments, variation chooser.                                                                    |
 | `move-layout.js`   | The move-list layout choice and its stored key.                                                                                                     |
 | `context-menu.js`  | Move context menu and its glyph/comment draft (`createMoveContextMenu`).                                                                            |
@@ -139,6 +141,7 @@ EvalPanel (panel.js)
 | localStorage   | `64-quarks.analysisShare`                             | Evaluation/Moves split fraction             |
 | localStorage   | `64-quarks.eval`                                      | Evaluation preferences, without the token   |
 | localStorage   | `64-quarks.lichessToken`                              | Lichess API token (string)                  |
+| localStorage   | `64-quarks.playPosition`                              | Play dialog: last platform and difficulty   |
 
 All keys are built from `KEY_PREFIX = '64-quarks.'` in `src/storage.js`.
 `index.html` reads `64-quarks.theme` in an inline script before modules load, so

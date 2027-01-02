@@ -210,3 +210,49 @@ describe('game list queries and game PGN', () => {
     expect(ratingGroupLabel(2600)).toBe('2500+');
   });
 });
+
+describe('createAiChallenge', () => {
+  const FEN = 'r5k1/pBp2ppp/1b1p1q2/8/2P2n2/1PN5/PB1n2PP/4R2K w - - 0 19';
+
+  // Responds with `status` and, when ok, the JSON body given.
+  function challengeClient(status, body = {}) {
+    const calls = [];
+    const fetch = vi.fn(async (url, init) => {
+      calls.push({ url: String(url), init });
+      return { ok: status >= 200 && status < 300, status, json: async () => body };
+    });
+    return { client: createLichessClient({ fetch }), calls };
+  }
+
+  it('posts an unlimited game from the position with the token and returns the game id', async () => {
+    const { client, calls } = challengeClient(201, { id: 'AbCd1234' });
+    const id = await client.createAiChallenge({ token: 'tok', level: 3, color: 'black', fen: FEN });
+    expect(id).toBe('AbCd1234');
+    expect(calls).toHaveLength(1);
+    expect(calls[0].url).toBe('https://lichess.org/api/challenge/ai');
+    expect(calls[0].init.method).toBe('POST');
+    expect(calls[0].init.headers.Authorization).toBe('Bearer tok');
+    expect(calls[0].init.headers['Content-Type']).toBe('application/x-www-form-urlencoded');
+    const body = new URLSearchParams(calls[0].init.body);
+    expect(Object.fromEntries(body)).toEqual({ level: '3', color: 'black', fen: FEN });
+    expect(body.has('clock.limit')).toBe(false);
+    expect(body.has('clock.increment')).toBe(false);
+  });
+
+  it('needs a token before sending anything', async () => {
+    const { client, calls } = challengeClient(201, { id: 'AbCd1234' });
+    await expect(client.createAiChallenge({ token: '', level: 1, color: 'white', fen: FEN })).rejects.toThrow(LichessError);
+    expect(calls).toHaveLength(0);
+  });
+
+  it('reports a rejected token, a missing permission and a refused position as LichessError', async () => {
+    await expect(challengeClient(401).client.createAiChallenge({ token: 't', level: 1, color: 'white', fen: FEN })).rejects.toThrow('rejected the API token');
+    await expect(challengeClient(403).client.createAiChallenge({ token: 't', level: 1, color: 'white', fen: FEN })).rejects.toThrow('did not allow');
+    await expect(challengeClient(400).client.createAiChallenge({ token: 't', level: 1, color: 'white', fen: FEN })).rejects.toThrow('did not accept this position');
+  });
+
+  it('rejects a response without a valid game id', async () => {
+    const { client } = challengeClient(201, { id: '../x' });
+    await expect(client.createAiChallenge({ token: 't', level: 1, color: 'white', fen: FEN })).rejects.toThrow('invalid response');
+  });
+});

@@ -411,8 +411,40 @@ export function createLichessClient({ fetch = globalThis.fetch, now = Date.now, 
     });
   }
 
+  // Starts a game against the Lichess AI, with no clock (an unlimited game). The game
+  // is played on lichess.org. Resolves with the 8-character game id. Needs a token with
+  // the challenge:write, bot:play and board:play scopes. `fen` is the starting position;
+  // `color` is 'white' or 'black'; `level` is 1 to 8.
+  function createAiChallenge({ token, level, color, fen }) {
+    const url = 'https://lichess.org/api/challenge/ai';
+    const body = new URLSearchParams({ level: String(level), color, fen });
+    return enqueue(async () => {
+      if (!token) throw new LichessError('a Lichess API token is required');
+      assertTokenOrigin(url);
+      let response;
+      try {
+        response = await fetch(url, {
+          method: 'POST',
+          headers: { ...authHeaders(token), 'Content-Type': 'application/x-www-form-urlencoded' },
+          body,
+        });
+      } catch {
+        throw new LichessError('network error, try again');
+      }
+      if (response.status === 400) throw new LichessError('Lichess did not accept this position');
+      if (response.status === 401) throw new LichessError('Lichess rejected the API token');
+      if (response.status === 403) throw new LichessError('Lichess did not allow a game with this API token');
+      if (response.status === 429) throw new LichessError('rate limited, try again later');
+      if (!response.ok) throw new LichessError('Lichess is not responding right now, try again later');
+      const data = await response.json();
+      if (!data || !/^[A-Za-z0-9]{8}$/.test(String(data.id ?? ''))) throw new LichessError('invalid response from Lichess');
+      return data.id;
+    });
+  }
+
   return {
     getExplorer,
+    createAiChallenge,
     validateLichessToken,
     fetchLichessAccount,
     fetchLichessGames,
@@ -435,6 +467,7 @@ export const lichess = createLichessClient({
 });
 
 export const {
+  createAiChallenge,
   validateLichessToken,
   fetchLichessAccount,
   fetchLichessGames,
